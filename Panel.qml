@@ -66,7 +66,6 @@ Panel {
     if (key === "focus") sony.toggle("focus-on-voice", "focus_on_voice")
     else if (key === "dsee") sony.toggle("dsee", "dsee")
     else if (key === "stc") sony.toggle("speak-to-chat", "speak_to_chat")
-    else if (key === "stc-focus") sony.toggle("stc-focus-on-voice", "stc_focus_on_voice")
     else if (key === "pause") sony.toggle("pause-when-taken-off", "pause_when_taken_off")
     else if (key === "touch") sony.toggle("touch-sensor", "touch_sensor")
     else if (key === "voice") sony.toggle("voice-notifications", "voice_notifications")
@@ -79,13 +78,11 @@ Panel {
   }
 
   function modeOptions() {
-    var options = [
+    return [
       { value: "noise-cancelling", label: "NC" },
       { value: "ambient-sound", label: "Ambient" },
       { value: "off", label: "Off" }
     ]
-    if (sony.supportsWind) options.splice(1, 0, { value: "wind-noise-reduction", label: "Wind" })
-    return options
   }
 
   implicitWidth: button.implicitWidth
@@ -334,6 +331,8 @@ Panel {
                 integer: true
                 value: sony.ambientLevel
                 onMoved: function(v) { sony.setAmbientLevel(v) }
+
+                WheelGuard { flickable: flick }
               }
             }
 
@@ -352,7 +351,7 @@ Panel {
             id: soundSection
             width: parent.width
             spacing: Style.space(8)
-            visible: sony.showing && (root.hasRow("eq") || root.hasRow("listening-mode") || root.hasRow("dsee")
+            visible: sony.showing && (root.hasRow("eq") || root.hasRow("dsee")
               || root.hasRow("connection-quality") || root.hasRow("codec"))
 
             PanelSectionHeader {
@@ -365,25 +364,9 @@ Panel {
             SettingDropdown {
               rowKey: "eq"
               label: "Equalizer"
-              options: Model.eqPresets(sony.state.protocol, sony.state.eq_subtype)
+              options: Model.EQ_PRESETS
               current: String(sony.state.eq_preset || "off")
               onPicked: function(v) { sony.choose("eq", "eq_preset", v) }
-            }
-
-            SettingDropdown {
-              rowKey: "listening-mode"
-              label: "Listening mode"
-              options: Model.LISTENING_MODE
-              current: String(sony.state.listening_mode || "standard")
-              onPicked: function(v) { sony.choose("listening-mode", "listening_mode", v) }
-            }
-
-            SettingDropdown {
-              rowKey: "bgm-room-size"
-              label: "Room"
-              options: Model.BGM_ROOM_SIZE
-              current: String(sony.state.bgm_room_size || "living-room")
-              onPicked: function(v) { sony.choose("bgm-room-size", "bgm_room_size", v) }
             }
 
             SettingDropdown {
@@ -448,13 +431,6 @@ Panel {
               current: String(sony.state.stc_timeout || "standard")
               onPicked: function(v) { sony.choose("stc-timeout", "stc_timeout", v) }
             }
-
-            SettingToggle {
-              rowKey: "stc-focus"
-              label: "Voice focus while chatting"
-              description: "Lets voices through while Speak-to-Chat holds playback."
-              checked: !!sony.state.stc_focus_on_voice
-            }
           }
 
           // ---------- Headphones ----------
@@ -475,7 +451,7 @@ Panel {
             SettingDropdown {
               rowKey: "apo"
               label: "Auto power off"
-              options: Model.autoPowerOffOptions(root.features)
+              options: Model.AUTO_POWER_OFF
               current: String(sony.state.auto_power_off || "off")
               onPicked: function(v) { sony.choose("auto-power-off", "auto_power_off", v) }
             }
@@ -510,31 +486,6 @@ Panel {
                 ? "Released to a phone. Turn on to take the controls back."
                 : "Held by this computer. Turn off to let the Sony app on a phone connect."
               checked: sony.session === "held"
-            }
-          }
-
-          // ---------- Multipoint ----------
-          PanelSeparator { foreground: root.foreground; visible: multipointSection.visible }
-
-          Column {
-            id: multipointSection
-            width: parent.width
-            spacing: Style.space(8)
-            visible: sony.showing && root.hasRow("playback-source")
-
-            PanelSectionHeader {
-              textFormat: Text.PlainText
-              text: "MULTIPOINT"
-              foreground: root.foreground
-              fontFamily: root.fontFamily
-            }
-
-            SettingDropdown {
-              rowKey: "playback-source"
-              label: "Playback source"
-              options: Model.deviceOptions(sony.state)
-              current: String(Model.playbackSource(sony.state))
-              onPicked: function(v) { sony.choosePlaybackSource(v) }
             }
           }
 

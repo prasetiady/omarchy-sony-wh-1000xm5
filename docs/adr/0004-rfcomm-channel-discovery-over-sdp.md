@@ -12,15 +12,11 @@ answer.
 ## Decision
 
 The helper speaks SDP itself over L2CAP: it sends a service-search-attribute
-request for the Sony control UUID, follows continuation states to reassemble
-the record, and reads the channel out of the RFCOMM protocol descriptor. Both
-the v1 and v2 service UUIDs are searched; the v2 one is tried first by default,
-and the order flips only when `bluetoothctl info` hinted v1. The search is
-lazy: the first UUID in hint order is used as soon as it answers, without a
-second query, and a first UUID that answers nothing, fails to open, or fails
-the init handshake falls through to the other UUID and then to the cached
-channel. The discovered channel is cached in the private
-cache directory and used as a fallback candidate.
+request for the WH-1000XM5 control UUID, follows continuation states to
+reassemble the record, and reads the channel out of the RFCOMM protocol
+descriptor. A channel that answers nothing, fails to open, or fails the init
+handshake falls through to the cached channel. The discovered channel is
+cached in the private cache directory and used as a fallback candidate.
 
 Everything the device controls about that exchange is bounded: 8 KiB of record
 data, 8 request/response rounds, an 8-second wall-clock deadline for the whole

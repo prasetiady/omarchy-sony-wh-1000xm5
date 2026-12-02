@@ -7,7 +7,6 @@ var MAX_AMBIENT_LEVEL = 20
 var MODE_LABELS = {
   "noise-cancelling": "Noise cancelling",
   "ambient-sound": "Ambient sound",
-  "wind-noise-reduction": "Wind noise reduction",
   "off": "Off"
 }
 
@@ -31,26 +30,6 @@ var EQ_PRESETS = [
   { value: "manual", label: "Manual" }
 ]
 
-// The v2 generation dropped the classic preset table: firmware accepts only
-// these codes, plus Custom and Off.
-var EQ_PRESETS_V2 = [
-  { value: "off", label: "Off" },
-  { value: "heavy", label: "Heavy" },
-  { value: "clear", label: "Clear" },
-  { value: "hard", label: "Hard" },
-  { value: "soft", label: "Soft" },
-  { value: "custom", label: "Custom" }
-]
-
-// protocol v2 with equalizer subtype 0 is the WH-1000XM5's classic table.
-// Every other v2 device, including the WH-1000XM6, uses the newer presets.
-// A missing subtype keeps the v2 table: that is what an XM6-shaped device
-// answers, and what the panel showed before the subtype was known.
-function eqPresets(protocol, eqSubtype) {
-  if (protocol === "v2" && (eqSubtype === 0 || eqSubtype === "0")) return EQ_PRESETS
-  return protocol === "v2" ? EQ_PRESETS_V2 : EQ_PRESETS
-}
-
 // The codecs PipeWire can switch to right now, as dropdown options. They come
 // from the helper best first; nothing is listed that is not on offer.
 function codecOptions(codecs) {
@@ -59,13 +38,10 @@ function codecOptions(codecs) {
   return options
 }
 
+// The WH-1000XM5 accepts only these two values.
 var AUTO_POWER_OFF = [
   { value: "off", label: "Never" },
-  { value: "when-taken-off", label: "When taken off" },
-  { value: "5-min", label: "After 5 minutes" },
-  { value: "30-min", label: "After 30 minutes" },
-  { value: "1-hour", label: "After 1 hour" },
-  { value: "3-hour", label: "After 3 hours" }
+  { value: "when-taken-off", label: "When taken off" }
 ]
 
 var STC_SENSITIVITY = [
@@ -87,39 +63,16 @@ var CONNECTION_QUALITY = [
   { value: "stable", label: "Stable connection" }
 ]
 
-// How the headphones colour the sound: plain, or tuned for what is around you.
-var LISTENING_MODE = [
-  { value: "standard", label: "Standard" },
-  { value: "background-music", label: "Background music" },
-  { value: "cinema", label: "Cinema" }
-]
-
-// Only meaningful while listening mode is background music.
-var BGM_ROOM_SIZE = [
-  { value: "my-room", label: "My Room" },
-  { value: "living-room", label: "Living Room" },
-  { value: "cafe", label: "Cafe" }
-]
-
-// The timer options exist only on models that honour them; a WH-1000XM4
-// answers "when taken off" whatever timer you ask for.
-function autoPowerOffOptions(features) {
-  if (features && features.indexOf("auto-power-off-timer") !== -1) return AUTO_POWER_OFF
-  return AUTO_POWER_OFF.slice(0, 2)
-}
-
 function supports(features, feature) {
   return !!features && features.indexOf(feature) !== -1
 }
 
-// The Bluetooth name families that count as a Sony headset when no address is
-// pinned. BlueZ reports names lower case, but the rule lowercases anyway so it
-// does not depend on that.
+// The Bluetooth names that count as the headset when no address is pinned.
+// BlueZ reports names lower case, but the rule lowercases anyway so it does not
+// depend on that.
 function looksLikeSony(name) {
   var text = String(name || "").toLowerCase()
-  return text.indexOf("sony") !== -1
-    || /^(wh|wf|wi)-/.test(text)
-    || text.indexOf("linkbuds") !== -1
+  return text.indexOf("sony") !== -1 || text.indexOf("wh-1000xm5") !== -1
 }
 
 // The presence rule behind the widget's `present`: is the headset on the link
@@ -127,11 +80,9 @@ function looksLikeSony(name) {
 // flattened from Quickshell's Bluetooth service by Service.qml. With a pinned
 // `pinnedAddress` the name is ignored and only that exact MAC counts, compared
 // case-insensitively (BlueZ reports lower case). With no address pinned the name
-// is the only signal, so any connected device in Sony's headset families counts:
-// the WH-/WF-/WI- product lines (WH-1000XM*, WF-1000XM*, WH-CH*, WF-C*…) and the
-// LinkBuds family, plus any name mentioning "Sony". It is deliberately broad,
-// because a missed match only means the helper's own reconnect and poll decide
-// instead.
+// is the only signal, so a connected device named like a WH-1000XM5, or any name
+// mentioning "Sony", counts. A missed match only means the helper's own
+// reconnect and poll decide instead.
 function present(devices, pinnedAddress) {
   var pinned = String(pinnedAddress || "").toLowerCase()
   var list = devices || []
@@ -164,10 +115,6 @@ function rowsFor(state) {
   var rows = ["mode"]
   if (mode === "ambient-sound" || mode === "off") rows.push("level", "focus")
   if (supports(features, "equalizer")) rows.push("eq")
-  if (supports(features, "listening-mode")) {
-    rows.push("listening-mode")
-    if (state.listening_mode === "background-music") rows.push("bgm-room-size")
-  }
   if (supports(features, "dsee")) rows.push("dsee")
   if (supports(features, "connection-quality")) rows.push("connection-quality")
   // The codec is PipeWire's, not a headphone feature, so it follows the card
@@ -175,10 +122,7 @@ function rowsFor(state) {
   if ((state.codecs || []).length > 0) rows.push("codec")
   if (supports(features, "speak-to-chat")) {
     rows.push("stc")
-    if (state.speak_to_chat) {
-      rows.push("stc-sensitivity", "stc-timeout")
-      if (supports(features, "speak-to-chat-focus")) rows.push("stc-focus")
-    }
+    if (state.speak_to_chat) rows.push("stc-sensitivity", "stc-timeout")
   }
   if (supports(features, "pause-when-taken-off")) rows.push("pause")
   if (supports(features, "touch-sensor")) rows.push("touch")
@@ -187,57 +131,11 @@ function rowsFor(state) {
   // The control session belongs to the daemon, not the headphones, so its row
   // is offered for every connected device whatever features it reports.
   rows.push("session")
-  if (supports(features, "multipoint") && connectedDeviceCount(state) > 0) rows.push("playback-source")
   return rows
 }
 
 function hasRow(rows, key) {
   return !!rows && rows.indexOf(key) !== -1
-}
-
-// A peer can be listed but offline; only a connected one can be the source.
-function connectedDeviceCount(state) {
-  var devices = (state && state.devices) || []
-  var count = 0
-  for (var i = 0; i < devices.length; i++) {
-    if (devices[i].connected) count++
-  }
-  return count
-}
-
-// The multipoint peers the panel offers as a playback source: connected ones
-// only, named by their friendly name where there is one.
-function deviceOptions(state) {
-  var devices = (state && state.devices) || []
-  var options = []
-  for (var i = 0; i < devices.length; i++) {
-    if (!devices[i].connected) continue
-    options.push({ value: devices[i].address, label: devices[i].name || devices[i].address })
-  }
-  return options
-}
-
-// The peer currently playing: the source the device reported wins, else the
-// peer the list flagged as playing.
-function playbackSource(state) {
-  if (state && state.playback_source) return state.playback_source
-  var devices = (state && state.devices) || []
-  for (var i = 0; i < devices.length; i++) {
-    if (devices[i].playback) return devices[i].address
-  }
-  return ""
-}
-
-// Whether picking `chosen` should pause playback on this machine. The headphones
-// report the active source's address; while this machine is the one playing that
-// address names the local source, so choosing any other peer is switching
-// playback away and the local players should pause. Selection-only: consulted
-// when the user picks a source, never on a state line, so a switch the phone
-// makes does not touch local playback.
-function pausesLocalPlayback(chosen, current) {
-  var target = String(chosen || "").trim().toLowerCase()
-  if (!target) return false
-  return target !== String(current || "").trim().toLowerCase()
 }
 
 function modeLabel(mode) {
@@ -334,24 +232,12 @@ function optionLabel(options, value) {
 
 // -- availability -----------------------------------------------------------
 
-// True while the equalizer is blocked by the current codec: the WH-1000XM2/XM3
-// (whose feature sets carry the "eq-sbc-only" presentation marker) honour the
-// equalizer only over SBC. The codec has to be known and not SBC
-// (case-insensitive); an unknown or empty codec leaves the row usable rather
-// than guessing. Reported, not confirmed.
-function eqBlockedByCodec(state) {
-  if (!supports(state && state.features, "eq-sbc-only")) return false
-  var codec = String((state && state.codec) || "").trim().toLowerCase()
-  if (codec === "" || codec === "unknown") return false
-  return codec !== "sbc"
-}
-
 // One rule per blocked-by-another-setting row: which row it gates, the reason
-// the tooltip shows, and the predicate on the state. More rules are data, not
-// code — add a line here, not a branch in availabilityFor.
-var AVAILABILITY_RULES = [
-  { row: "eq", reason: "Equalizer needs the SBC codec", blocked: eqBlockedByCodec }
-]
+// the tooltip shows, and the predicate on the state, for example
+// { row: "eq", reason: "...", blocked: function(state) { ... } }. No WH-1000XM5
+// row is blocked by another setting today, so the list is empty. More rules
+// are data, not code: add a line here, not a branch in availabilityFor.
+var AVAILABILITY_RULES = []
 
 // Whether the row is usable right now. A missing capability stays hidden via
 // rowsFor; this is only for a row that exists but is blocked by another
@@ -376,20 +262,16 @@ var ROW_SETTING_KEYS = {
   "level": "ambient-level",
   "focus": "focus-on-voice",
   "eq": "eq",
-  "listening-mode": "listening-mode",
-  "bgm-room-size": "bgm-room-size",
   "dsee": "dsee",
   "connection-quality": "connection-quality",
   "codec": "codec",
   "stc": "speak-to-chat",
   "stc-sensitivity": "stc-sensitivity",
   "stc-timeout": "stc-timeout",
-  "stc-focus": "stc-focus-on-voice",
   "pause": "pause-when-taken-off",
   "touch": "touch-sensor",
   "voice": "voice-notifications",
-  "apo": "auto-power-off",
-  "playback-source": "playback-source"
+  "apo": "auto-power-off"
 }
 
 function settingKeyForRow(rowKey) {

@@ -1,9 +1,8 @@
 """Codec selection and the XM5 connection-priority dialect.
 
 PipeWire chooses the codec; the headphones only report it. Connection
-priority is one setting with two wire dialects: subtype 0x02 on the
-WH-1000XM6 and subtype 0x00 on the WH-1000XM5. Both are covered here
-without a radio or a running PipeWire.
+priority is one setting the WH-1000XM5 answers on audio subtype 0x02 or
+0x00. Both are covered here without a radio or a running PipeWire.
 """
 
 import unittest
@@ -91,7 +90,7 @@ class TestPipeWireCodecs(unittest.TestCase):
 
 class TestPrioritySettle(unittest.TestCase):
     def run_settle(self, codec_reads, codecs_before=("LDAC", "SBC-XQ", "SBC")):
-        link = sonyhp.DemoLinkV2()
+        link = sonyhp.DemoLink()
         link.answers_immediately = False
         reads = list(codec_reads)
         reconnect = mock.Mock()
@@ -142,7 +141,7 @@ class TestXm5Dialect(unittest.TestCase):
         requests = sonyhp.setting_requests_v2(state, "priority", "connection")
         self.assertEqual(list(requests[0][1]), [0xE8, 0x00, 0x01])
 
-    def test_the_xm6_command_stays_on_subtype_two(self):
+    def test_the_default_command_is_on_subtype_two(self):
         _, payload = sonyhp.v2_connection_quality_request("stable")
         self.assertEqual(list(payload), [0xE8, 0x02, 0x01])
 
@@ -153,9 +152,9 @@ class TestXm5Dialect(unittest.TestCase):
         self.assertEqual(state["connection_quality_subtype"], 0x00)
 
     def test_the_xm5_equalizer_uses_the_classic_presets(self):
-        _, payload = sonyhp.v2_eq_preset_request("vocal", 0x00)
+        _, payload = sonyhp.v2_eq_preset_request("vocal")
         self.assertEqual(list(payload), [0x58, 0x00, 0x14, 0x00])
-        _, bands = sonyhp.v2_eq_bands_request([2, 0, 1, 0, -1, 3], 0x00)
+        _, bands = sonyhp.v2_eq_bands_request([2, 0, 1, 0, -1, 3])
         self.assertEqual(list(bands)[:4], [0x58, 0x00, 0xA0, 0x06])
         state = sonyhp.initial_state()
         sonyhp.apply_payload_v2(
@@ -163,10 +162,9 @@ class TestXm5Dialect(unittest.TestCase):
         self.assertEqual(state["eq_preset"], "vocal")
         self.assertEqual(state["eq_bass"], 2)
         self.assertEqual(state["eq_bands"], [0, 1, 0, -1, 3])
-        self.assertEqual(state["eq_subtype"], 0)
 
     def test_xm5_demo_round_trips_priority_codec_and_touch(self):
-        link = sonyhp.DemoLinkXM5()
+        link = sonyhp.DemoLink()
         link.refresh()
         self.assertEqual(link.state["name"], "WH-1000XM5 (demo)")
         self.assertIn("touch-sensor", link.state["features"])
@@ -174,9 +172,7 @@ class TestXm5Dialect(unittest.TestCase):
         self.assertIs(link.state["touch_sensor"], True)
         self.assertEqual(link.state["connection_quality"], "sound-quality")
         self.assertEqual(link.state["connection_quality_subtype"], 0x00)
-        self.assertEqual(link.state["eq_subtype"], 0)
         self.assertIn("LDAC", link.state["codecs"])
-        self.assertNotIn("listening-mode", link.state["features"])
 
         sonyhp.apply_setting(link, "priority", "connection")
         self.assertEqual(link.state["connection_quality"], "stable")
@@ -194,19 +190,21 @@ class TestXm5Dialect(unittest.TestCase):
         sonyhp.apply_setting(link, "touch-sensor", "on")
         self.assertIs(link.state["touch_sensor"], True)
 
-    def test_xm5_demo_can_power_off_and_the_xm6_demo_cannot(self):
+    def test_xm5_demo_can_power_off(self):
         with mock.patch.dict(__import__("os").environ, {"SONY_HEADPHONES_DEMO": "xm5"}):
             response = sonyhp.direct({"cmd": "power-off"}, None)
         self.assertTrue(response["ok"], response.get("error"))
-        with mock.patch.dict(__import__("os").environ, {"SONY_HEADPHONES_DEMO": "v2"}):
-            refused = sonyhp.direct({"cmd": "power-off"}, None)
-        self.assertFalse(refused["ok"])
-        self.assertIn("not supported", refused["error"])
+
+    def test_power_off_sends_the_xm5_command(self):
+        link = sonyhp.DemoLink()
+        with mock.patch.object(link, "write") as write:
+            link.power_off()
+        write.assert_called_once_with(sonyhp.MSG_COMMAND_1, bytes([0x24, 0x03, 0x01]))
 
     def test_demo_mode_names_the_xm5_stand_in(self):
         with mock.patch.dict(__import__("os").environ, {"SONY_HEADPHONES_DEMO": "xm5"}):
             self.assertEqual(sonyhp.demo_mode(), "xm5")
-            self.assertIsInstance(sonyhp.demo_link(), sonyhp.DemoLinkXM5)
+            self.assertIsInstance(sonyhp.demo_link(), sonyhp.DemoLink)
 
 
 if __name__ == "__main__":

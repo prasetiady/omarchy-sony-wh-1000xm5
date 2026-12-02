@@ -4,8 +4,8 @@ The owner's guide: install it, work it from the bar, understand every setting,
 and sort out the two things that most often look like faults — a setting that
 will not take, and a phone that will not share the headphones.
 
-This page assumes you have an Omarchy desktop and a paired Sony headset. The
-plugin is a bar widget that speaks Sony's own Bluetooth protocol; it needs no
+This page assumes you have an Omarchy desktop and a paired Sony WH-1000XM5. The
+plugin supports only that model. It is a bar widget that speaks Sony's own Bluetooth protocol; it needs no
 phone app and no desktop GUI. A contributor's view is in
 [architecture.md](architecture.md); the agent reference is
 [../agents.md](../agents.md).
@@ -21,7 +21,7 @@ report and sends your changes back.
 Nothing here touches the network, and the helper never changes a setting unless
 you ask it to.
 
-![The panel, on a WH-1000XM6](../../preview.png)
+![The panel, on a WH-1000XM5](../../preview.png)
 
 ## Requirements
 
@@ -69,8 +69,9 @@ over it to see the name and battery level. Click it to open the panel.
 ### The panel
 
 The panel starts with the device name, its state, and the battery level, then
-groups the settings into sections: noise control, sound, Speak-to-Chat,
-headphones, and multipoint. `Esc` closes it.
+groups the settings into sections: noise control, sound, Speak-to-Chat, and
+headphones. `Esc` closes it. The scroll wheel scrolls the panel; it never moves
+the ambient sound slider.
 
 A row the headphones do not support is not drawn at all. A row that exists but
 is blocked right now is drawn greyed, with the reason in a tooltip, and clicking
@@ -107,30 +108,21 @@ session](#the-control-session) below.
 
 ## Headphone controls
 
-These are the rows the panel draws, and what they change on the headphones. A
-model that does not honour one does not get the row.
+These are the rows the panel draws, and what they change on the headphones.
 
 | Setting | Notes |
 |---|---|
-| Noise cancelling / Ambient sound / Wind noise reduction / Off | Wind noise reduction appears only on models that report it |
-| Ambient level | 0–20, with Focus on Voice |
-| Equalizer | v1 and the WH-1000XM5 keep the classic table (Off, Bright, Excited, Mellow, Relaxed, Vocal, Treble boost, Bass boost, Speech, Manual) and a six-band curve. The WH-1000XM6 uses Off, Heavy, Clear, Hard, Soft and Custom, with a ten-band curve via the CLI |
+| Noise cancelling / Ambient sound / Off | The WH-1000XM5 has no wind noise mode |
+| Ambient level | 0 to 20, with Focus on Voice |
+| Equalizer | The classic table (Off, Bright, Excited, Mellow, Relaxed, Vocal, Treble boost, Bass boost, Speech, Manual) and a six-value curve (clear bass plus five bands) through the CLI |
 | DSEE Extreme | Upscaling of compressed audio |
-| Connection priority | Sound quality (LDAC) or a stable connection. v2 only. The panel calls the row Bluetooth quality. CLI: `connection-quality` (`sound-quality` or `stable`) or the alias `priority` (`sound-quality` or `connection`). The WH-1000XM5 answers this on audio subtype 0x00; the WH-1000XM6 on subtype 0x02. A stable connection drops LDAC until PipeWire's audio link is set up again; the helper reconnects that profile if the headphones do not |
+| Connection priority | Sound quality (LDAC) or a stable connection. The panel calls the row Bluetooth connection. CLI: `connection-quality` (`sound-quality` or `stable`) or the alias `priority` (`sound-quality` or `connection`). A stable connection drops LDAC until PipeWire's audio link is set up again; the helper reconnects that profile if the headphones do not |
 | Codec | The A2DP profile PipeWire is using. Listed only when the card offers some: LDAC, aptX HD, aptX, AAC, LC3, SBC-XQ, SBC. A switch counts once PipeWire reports it; another device already streaming that codec is the usual reason it does not |
-| Listening mode | Standard, Background music or Cinema — Background music also picks the room it simulates (My Room, Living Room, Cafe); v2 only |
-| Multipoint | List connected devices and switch which one plays; v2 only (verified on the WH-1000XM6) |
-| Speak-to-Chat | On/off, sensitivity, resume timeout, voice focus where the model offers it |
-| Pause when taken off, voice guidance | Voice guidance on v1 everywhere, on v2 only the WH-1000XM5/XM6 |
-| Touch controls | On models that allow it — not the WH-1000XM4. The WH-1000XM5's panel is a named settings slot; switching it off asks the headphones for confirmation and they may drop the link to apply it |
-| Automatic power off | Never or when taken off; timers on models that honour them. `power-off` turns a v1 headset or a WH-1000XM5 off |
+| Speak-to-Chat | On or off, sensitivity, resume timeout |
+| Pause when taken off, voice guidance | On or off |
+| Touch controls | The earcup touch panel. Switching it off asks the headphones for confirmation, and they drop the link to apply it; the helper reconnects |
+| Automatic power off | Never or when taken off. `power-off` turns the headphones off |
 | Battery, firmware | Read-only. The headphones' codec byte is read-only; choosing a codec is the Codec row |
-
-Background music is unavailable while a digital assistant is set: Sound Connect
-greys the setting out with "check Voice control / Voice assistant", and writing
-it anyway makes the WH-1000XM6 reset. The helper cannot read that setting, so it
-does not grey the row yet — set Voice control to **Not set** in Sound Connect
-first.
 
 ## The control session
 
@@ -187,23 +179,18 @@ bin/sony-headphones --json status       # the same state as JSON
 bin/sony-headphones --address AA:BB:CC:DD:EE:FF status   # pick a device
 bin/sony-headphones probe               # diagnose the connection
 bin/sony-headphones cycle               # noise cancelling → ambient → off
-bin/sony-headphones power-off           # turn the headphones off (v1 only)
+bin/sony-headphones power-off           # turn the headphones off
 bin/sony-headphones set nc ambient-sound
 bin/sony-headphones set ambient-level 12
-bin/sony-headphones set eq bass-boost             # v1 only; v2 has its own table
-bin/sony-headphones set eq custom-1               # v1 only: the headphone's own custom slots
-bin/sony-headphones set eq-bands "2,0,1,0,-1,3"   # v1: clear bass + 5 bands, -10..10
-bin/sony-headphones set eq-bands "0,1,2,3,4,5,6,-1,-2,-3"  # v2: 10 bands, -6..6
+bin/sony-headphones set eq bass-boost
+bin/sony-headphones set eq custom-1               # the headphone's own custom slots
+bin/sony-headphones set eq-bands "2,0,1,0,-1,3"   # clear bass + 5 bands, -10..10
 bin/sony-headphones set dsee toggle
 bin/sony-headphones set connection-quality sound-quality
 bin/sony-headphones set connection-quality stable
 bin/sony-headphones set priority connection          # alias of connection-quality stable
 bin/sony-headphones set codec LDAC                   # PipeWire profile currently on offer
 bin/sony-headphones set codec SBC-XQ
-bin/sony-headphones set listening-mode cinema
-bin/sony-headphones set listening-mode background-music
-bin/sony-headphones set bgm-room-size cafe
-bin/sony-headphones set playback-source AA:BB:CC:DD:EE:FF   # the multipoint peer to make active
 bin/sony-headphones set speak-to-chat on
 bin/sony-headphones release              # hand the one control session to a phone
 bin/sony-headphones reclaim              # take it back and refresh
@@ -237,12 +224,8 @@ human-readable `status` table does not show refusal reasons.
 - If the row is greyed, hover it: the tooltip names what is blocking it.
 - If the row shows a refusal, the message says the headphones did not change
   the value. A refusal is cleared by writing the same setting again.
-- Some models answer a write and then discard it, or honour only a subset. The
-  per-model detail is in [../agents.md](../agents.md#settings-by-model), with
-  the cited research in
-  [../agents.md](../agents.md#capability-and-exclusion-matrix).
-- Background music is refused while a digital assistant is set: set Voice
-  control to **Not set** in Sound Connect.
+- The headphones can answer a write and then discard it. The settings and
+  their known interactions are in [../agents.md](../agents.md#settings).
 
 ### Nothing is updating
 
@@ -304,4 +287,4 @@ They can be removed with `rm -rf ~/.cache/omarchy-sony-headphones` (see
 - [architecture.md](architecture.md) — how the plugin is built.
 - [../adr/](../adr/) — the architecture decision records.
 - [../agents.md](../agents.md) — the agent reference: wire protocol, symbol
-  map, per-model settings.
+  map, settings.

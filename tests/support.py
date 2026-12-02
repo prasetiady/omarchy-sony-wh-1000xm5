@@ -4,7 +4,7 @@ The helper is loaded from `bin/sony-headphones` by path, once, so every module
 patches the same module object. Fixtures that more than one module needs live
 here, and so do the builders the topic modules assemble payloads with.
 
-Both `python3 tests/test_v1.py` and
+Both `python3 tests/test_v2.py` and
 `python3 -m unittest discover -s tests -t tests` put this directory on
 `sys.path`, so a plain `import support` works either way.
 """
@@ -123,25 +123,3 @@ def endless_continuations(request):
     # Always a fresh state and a byte of data: never repeats, never finishes.
     transaction = struct.unpack(">H", request[1:3])[0]
     return sdp_response(transaction, b"\x00", bytes([2]) + transaction.to_bytes(2, "big"))
-
-
-# -- protocol v2 builders --------------------------------------------------
-
-
-def build_v2_device_list(entries, playback_status, subtype=0x02, opcode=None):
-    """Assemble a PERIPHERAL device-list payload the way the XM6 sends one.
-
-    Each entry is ``(address, status, name[, class_bytes])``; the three class
-    bytes are only written when the subtype says the list carries them.
-    """
-    opcode = sonyhp.V2_PERI_RET if opcode is None else opcode
-    body = bytes([opcode, subtype, len(entries)])
-    for entry in entries:
-        address, status, name = entry[0], entry[1], entry[2]
-        class_bytes = entry[3] if len(entry) > 3 else b"\x00\x00\x00"
-        body += address.encode("ascii") + bytes([status])
-        if subtype == 0x02:
-            body += class_bytes
-        name_bytes = name.encode("utf-8")
-        body += bytes([len(name_bytes)]) + name_bytes
-    return body + bytes([playback_status])

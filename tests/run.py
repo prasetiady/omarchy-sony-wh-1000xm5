@@ -3,7 +3,7 @@
 
     python3 tests/run.py
 
-The modules are also runnable one at a time, e.g. `python3 tests/test_v1.py`;
+The modules are also runnable one at a time, e.g. `python3 tests/test_v2.py`;
 this just runs all of them the same way `unittest discover` would.
 """
 

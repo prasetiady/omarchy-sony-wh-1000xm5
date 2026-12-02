@@ -87,7 +87,7 @@ install-hooks:
 	@echo "Installed .git/hooks/pre-commit -> hooks/pre-commit (runs make check)"
 
 # Run the helper against a stand-in link in a fresh private runtime directory.
-# SONY_HEADPHONES_DEMO defaults to 1; pass DEMO=v2 for the v2 command set.
+# SONY_HEADPHONES_DEMO defaults to 1, the WH-1000XM5 stand-in.
 DEMO ?= 1
 ARGS ?=
 

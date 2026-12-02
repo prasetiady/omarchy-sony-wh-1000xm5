@@ -28,11 +28,11 @@ TOOL = os.path.join(ROOT, "tools", "verify.py")
 MAC = "00:00:00:00:00:00"
 STATUSES = {"HONOURED", "IGNORED", "FAILED", "REFUSED"}
 
-# The controls the v1 demo (a WH-1000XM4) reports as supported and reported.
-V1_DEMO_CONTROLS = {
+# The controls the WH-1000XM5 demo reports as supported and reported.
+DEMO_CONTROLS = {
     "nc", "ambient-level", "focus-on-voice", "eq", "dsee", "speak-to-chat",
-    "stc-sensitivity", "stc-timeout", "stc-focus-on-voice",
-    "pause-when-taken-off", "voice-notifications", "auto-power-off",
+    "stc-sensitivity", "stc-timeout", "pause-when-taken-off", "touch-sensor",
+    "voice-notifications", "auto-power-off", "connection-quality",
 }
 
 
@@ -58,9 +58,8 @@ def touched_controls(stdout):
 class _DemoDaemonTestCase(unittest.TestCase):
     """One demo daemon serves the whole class; each run restores what it wrote.
 
-    The demo level is a class attribute, so v1 and v2 each get their own
-    throwaway sandbox and a real `bin/sony-headphones watch` daemon on the demo
-    transport. Every call in a test goes down the same CLI control socket the
+    The class gets a throwaway sandbox and a real `bin/sony-headphones watch`
+    daemon on the demo transport. Every call in a test goes down the same CLI control socket the
     widget uses, never the radio, the real socket or the real cache and log.
     """
 
@@ -119,19 +118,27 @@ class _DemoDaemonTestCase(unittest.TestCase):
 
 
 class TestVerifyToolDemo(_DemoDaemonTestCase):
-    """The v1 demo: a WH-1000XM4, where the earlier control set applies."""
+    """The WH-1000XM5 demo, so the whole flow and the ambient floor run for real."""
 
     DEMO = "1"
 
-    def test_the_full_run_reports_every_control_it_touched(self):
+    def test_the_full_run_honours_every_control_the_demo_reports(self):
+        tool = load_tool()
+        state = self.status()
+        expected = {control for control in tool.ORDER if tool.is_supported(control, state)}
+        self.assertEqual(expected, DEMO_CONTROLS)
+
         done = self.run_tool()
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual(touched_controls(done.stdout), V1_DEMO_CONTROLS)
+        touched = touched_controls(done.stdout)
+        self.assertEqual(touched, DEMO_CONTROLS)
         # The demo answers faithfully, keeping values across the session gap the
         # way real hardware does, so every write reads back as the value written.
-        for control in V1_DEMO_CONTROLS:
+        for control in touched:
             self.assertRegex(done.stdout, rf"(?m)^{control}\s+HONOURED\b")
-        self.assertIn("summary:", done.stdout)
+        self.assertNotRegex(done.stdout, r"(?m)^\S+\s+(IGNORED|FAILED|REFUSED)\b")
+        verified = int(re.search(r"summary: (\d+) verified", done.stdout).group(1))
+        self.assertEqual(verified, len(touched))
         self.assertIn("every changed value was restored", done.stdout)
 
     def test_named_controls_restrict_the_run(self):
@@ -141,54 +148,16 @@ class TestVerifyToolDemo(_DemoDaemonTestCase):
         self.assertIn("2 verified", done.stdout)
 
     def test_an_unknown_control_is_rejected(self):
-        done = self.run_tool("nonsense")
-        self.assertNotEqual(done.returncode, 0)
-        self.assertIn("unknown control", done.stderr)
-
-    def test_an_unsupported_control_is_skipped_with_a_warning(self):
-        done = self.run_tool("dsee", "touch-sensor")
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual(touched_controls(done.stdout), {"dsee"})
-        self.assertIn("skipping touch-sensor", done.stderr)
+        for control in ("nonsense", "listening-mode", "stc-focus-on-voice"):
+            with self.subTest(control=control):
+                done = self.run_tool(control)
+                self.assertNotEqual(done.returncode, 0)
+                self.assertIn("unknown control", done.stderr)
 
     def test_a_non_address_is_rejected(self):
         done = self.run_tool(mac="not-a-mac")
         self.assertNotEqual(done.returncode, 0)
         self.assertIn("not a Bluetooth address", done.stderr)
-
-
-class TestVerifyToolDemoV2(_DemoDaemonTestCase):
-    """The v2 demo, so the v2 code path and the ambient floor run for real.
-
-    The expected control set is derived from the demo's own `status --json`
-    through the tool's `is_supported`, not written out by hand, so it tracks
-    the v2 feature set as the demo changes.
-    """
-
-    DEMO = "2"
-
-    def test_the_full_run_honours_every_control_the_v2_demo_reports(self):
-        tool = load_tool()
-        state = self.status()
-        expected = {
-            control for control in tool.ORDER
-            if tool.is_supported(control, state, state.get("protocol"))
-        }
-
-        done = self.run_tool()
-        self.assertEqual(done.returncode, 0, done.stderr)
-
-        touched = touched_controls(done.stdout)
-        self.assertTrue(touched, "the demo run touched no control")
-        self.assertEqual(touched, expected)
-        self.assertIn("ambient-level", touched)
-        for control in touched:
-            self.assertRegex(done.stdout, rf"(?m)^{control}\s+HONOURED\b")
-        self.assertNotRegex(done.stdout, r"(?m)^\S+\s+(IGNORED|FAILED|REFUSED)\b")
-
-        verified = int(re.search(r"summary: (\d+) verified", done.stdout).group(1))
-        self.assertEqual(verified, len(touched))
-        self.assertIn("every changed value was restored", done.stdout)
 
 
 class _FakeDevice:
@@ -207,16 +176,16 @@ class _FakeDevice:
         "dsee": "dsee",
     }
 
-    def __init__(self, ignore=False, refuse=False, reject_value=None, protocol="v1"):
+    def __init__(self, ignore=False, refuse=False, reject_value=None):
         self.ignore = ignore
         self.refuse = refuse
         self.reject_value = reject_value
-        self.protocol = protocol
         self.state = {
-            "connected": True, "protocol": protocol, "name": "Fake",
+            "connected": True, "protocol": "v2", "name": "Fake",
             "features": ["equalizer", "dsee"],
-            "nc_mode": "noise-cancelling", "ambient_level": 12 if protocol == "v2" else 10,
+            "nc_mode": "noise-cancelling", "ambient_level": 12,
             "focus_on_voice": False, "eq_preset": "off", "dsee": True,
+            "touch_sensor": True,
         }
 
     def __call__(self, mac, *args):
@@ -241,8 +210,8 @@ class _FakeDevice:
             self.state[field] = value in ("on", "true", "1")
         elif control == "ambient-level":
             level = int(value)
-            if self.protocol == "v2" and level < 1:
-                # v2 has no ambient level 0; the encoder lifts it to 1.
+            if level < 1:
+                # There is no ambient level 0; the encoder lifts it to 1.
                 level = 1
             self.state[field] = level
             if self.state["nc_mode"] not in ("ambient-sound", "off"):
@@ -283,16 +252,25 @@ class TestVerifyToolClassification(unittest.TestCase):
             self.assertRegex(out, rf"(?m)^{control}\s+HONOURED\b")
         self.assertEqual(device.state["dsee"], True)
         self.assertEqual(device.state["eq_preset"], "off")
-        self.assertEqual(device.state["ambient_level"], 10)
+        self.assertEqual(device.state["ambient_level"], 12)
         self.assertEqual(device.state["nc_mode"], "noise-cancelling")
 
-    def test_a_v2_ambient_floor_does_not_produce_a_false_failure(self):
-        # v2 lifts an ambient level of 0 to 1, so a trial value of 0 would read
+    def test_the_ambient_floor_does_not_produce_a_false_failure(self):
+        # An ambient level of 0 is lifted to 1, so a trial value of 0 would read
         # back as 1; the tool must never choose a value the device will move.
-        device = _FakeDevice(protocol="v2")
+        device = _FakeDevice()
+        device.state["ambient_level"] = 20
         code, out, _ = self.run_tool(device, ["ambient-level"])
         self.assertEqual(code, 0, out)
         self.assertRegex(out, r"(?m)^ambient-level\s+HONOURED\b")
+
+    def test_an_unsupported_control_is_skipped_with_a_warning(self):
+        # The fake reports a touch panel value but no touch-sensor feature.
+        device = _FakeDevice()
+        code, out, err = self.run_tool(device, ["dsee", "touch-sensor"])
+        self.assertEqual(code, 0, out)
+        self.assertRegex(out, r"(?m)^dsee\s+HONOURED\b")
+        self.assertIn("skipping touch-sensor", err)
 
     def test_a_device_that_ignores_writes_reads_back_as_ignored(self):
         device = _FakeDevice(ignore=True)

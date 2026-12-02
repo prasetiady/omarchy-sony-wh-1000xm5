@@ -56,15 +56,14 @@ The strings are sanitised once at ingest. The sanitisation rule: any
 device- or peer-supplied name is stripped of C0/C1 control characters, has
 whitespace squeezed to single spaces, is capped at 64 characters, and falls
 back to the address when nothing readable survives (`_clean_name`, applied to
-the headset's friendly name and to every multipoint peer name before display
-or logging). Legitimate Unicode letters pass through — this is
+the headset's friendly name before display or logging). Legitimate Unicode letters pass through — this is
 control/format neutrality, not ASCII folding — because the threat is
 terminal escape sequences (clipboard rewriting, link spoofing), log forgery
 through embedded newlines, and rich-text behaviour in shared QML components,
 all of which the rule removes.
 
 The discovery rule is the `UUID:`-only discriminator with a tab-indentation
-requirement (`service_protocol`): only tab-indented `UUID:` lines count,
+requirement (`has_control_service`): only tab-indented `UUID:` lines count,
 because `bluetoothctl info` prints the `Name:`/`Alias:` value verbatim and a
 hostile friendly name containing a newline plus `UUID: <sony-uuid>` starts a
 fresh unindented line that a strip-then-match would trust. Genuine property
@@ -74,8 +73,8 @@ line. (A bare first line keeps the historical single-line match: spillover
 always follows the `Name:`/`Alias:` line, so line zero cannot be forged
 content.)
 
-Prior art informed the shape but was not copied: the v1 protocol knowledge
-follows Gadgetbridge's `SonyProtocolImplV1`, with framing cross-checked
+Prior art informed the shape but was not copied: the framing knowledge
+follows Gadgetbridge's Sony protocol implementation, cross-checked
 against `SonyHeadphonesClient` (Plutoberth) and `SonyBridge` and the RFCOMM
 layer against ohm-app's protocol notes; the v2 command set was additionally
 checked against mehrshaad/nullpoint (`PROTOCOL.md`, Apache-2.0) and
@@ -95,6 +94,7 @@ mos9527/SonyHeadphonesClient (`libmdr`, MIT), with itsgg/omarchy-headset
   indented `UUID:` lines — are load-bearing and covered by tests that fail if
   either is reverted; weakening them needs a new ADR, not a quiet edit.
 - The residual tab-embedded forgery (`\n\tUUID:` inside a name, affecting
-  hint ordering only) and the line-zero carve-out (kept for single-line
+  only which connected devices are tried; SDP and the init handshake still
+  decide) and the line-zero carve-out (kept for single-line
   synthetic fixtures) are known and documented; removing the carve-out wants
   faithful tab-indented fixtures first.

@@ -23,9 +23,8 @@ verified. The tool reaches the daemon only through the CLI control socket
 connection. It refuses to run when no daemon is reachable, and exits non-zero
 if any control could not be restored, so a script can trust the result.
 
-`eq-bands` (a list of per-band values) and `playback-source` (a connected
-peer, not a fixed option) are not scalar controls and are left to a by-hand
-check; every other setting the panel offers is covered here.
+`eq-bands` (a list of per-band values) is not a scalar control and is left to
+a by-hand check; every other setting the panel offers is covered here.
 
 The real hardware run is manual. Demo mode and a throwaway `XDG_RUNTIME_DIR`
 keep the test suite off the radio, and the demo stand-in keeps its values across
@@ -56,20 +55,16 @@ MAC_RE = re.compile(r"^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$")
 # The option tables, mirrored from the helper and Model.js. This file is
 # standard-library-only developer tooling and cannot import either, so the
 # values are repeated here; keep them in step when a table changes.
-MODE_CANDIDATES = ("noise-cancelling", "ambient-sound", "off", "wind-noise-reduction")
+MODE_CANDIDATES = ("noise-cancelling", "ambient-sound", "off")
 MAX_AMBIENT_LEVEL = 20
-V1_EQ_PRESETS = (
+EQ_PRESETS = (
     "off", "bright", "excited", "mellow", "relaxed",
     "vocal", "treble-boost", "bass-boost", "speech",
 )
-V2_EQ_PRESETS = ("off", "heavy", "clear", "hard", "soft")
-V1_AUTO_POWER_OFF = ("off", "when-taken-off", "5-min", "30-min", "1-hour", "3-hour")
-V2_AUTO_POWER_OFF = ("when-taken-off", "off")
+AUTO_POWER_OFF = ("when-taken-off", "off")
 STC_SENSITIVITY = ("auto", "high", "low")
 STC_TIMEOUT = ("short", "standard", "long", "off")
 CONNECTION_QUALITY = ("sound-quality", "stable")
-LISTENING_MODE = ("standard", "background-music", "cinema")
-BGM_ROOM_SIZE = ("my-room", "living-room", "cafe")
 
 # Control name to the state key it is read from and compared on.
 FIELD = {
@@ -81,14 +76,11 @@ FIELD = {
     "speak-to-chat": "speak_to_chat",
     "stc-sensitivity": "stc_sensitivity",
     "stc-timeout": "stc_timeout",
-    "stc-focus-on-voice": "stc_focus_on_voice",
     "pause-when-taken-off": "pause_when_taken_off",
     "touch-sensor": "touch_sensor",
     "voice-notifications": "voice_notifications",
     "auto-power-off": "auto_power_off",
     "connection-quality": "connection_quality",
-    "listening-mode": "listening_mode",
-    "bgm-room-size": "bgm_room_size",
 }
 
 # Display order; also the default order of a full run.
@@ -103,13 +95,10 @@ FEATURE_FOR = {
     "speak-to-chat": "speak-to-chat",
     "stc-sensitivity": "speak-to-chat",
     "stc-timeout": "speak-to-chat",
-    "stc-focus-on-voice": "speak-to-chat",
     "pause-when-taken-off": "pause-when-taken-off",
     "touch-sensor": "touch-sensor",
     "voice-notifications": "voice-notifications",
     "auto-power-off": "auto-power-off",
-    "listening-mode": "listening-mode",
-    "bgm-room-size": "listening-mode",
 }
 
 TOGGLES = {
@@ -119,13 +108,7 @@ TOGGLES = {
     "touch-sensor",
     "voice-notifications",
     "focus-on-voice",
-    "stc-focus-on-voice",
 }
-
-# Keys that only exist on one generation. The feature gate normally excludes
-# them, but a stale feature list must not let the tool drive the wrong opcode.
-V1_ONLY = {"touch-sensor", "voice-notifications", "stc-focus-on-voice"}
-V2_ONLY = {"connection-quality", "listening-mode", "bgm-room-size"}
 
 # The controls that share the ambient block: writing one moves the others, so
 # restoring them means restoring the whole tuple in the right order.
@@ -173,7 +156,7 @@ def fmt(value) -> str:
     return str(value)
 
 
-def is_supported(control: str, state: dict, protocol: str | None) -> bool:
+def is_supported(control: str, state: dict) -> bool:
     if not state.get("connected"):
         return False
     if state.get(FIELD[control]) is None:
@@ -182,15 +165,10 @@ def is_supported(control: str, state: dict, protocol: str | None) -> bool:
     feature = FEATURE_FOR.get(control)
     if feature and feature not in (state.get("features") or []):
         return False
-    if control in V1_ONLY and protocol != "v1":
-        return False
-    if control in V2_ONLY and protocol != "v2":
-        return False
     return True
 
 
-def choose_value(control: str, state: dict, protocol: str | None,
-                 features: list) -> str | None:
+def choose_value(control: str, state: dict) -> str | None:
     """A legal value for the control that differs from the current one."""
     current = state.get(FIELD[control])
     if current is None:
@@ -202,24 +180,15 @@ def choose_value(control: str, state: dict, protocol: str | None,
             if mode != current:
                 return mode
     elif control == "ambient-level":
-        if protocol == "v2":
-            # v2 has no ambient level 0: the encoder lifts it to 1, so a trial
-            # writing 0 would read back 1 and be misreported as FAILED.
-            return str(MAX_AMBIENT_LEVEL if int(current) != MAX_AMBIENT_LEVEL else 1)
-        return str(0 if int(current) != 0 else MAX_AMBIENT_LEVEL)
+        # There is no ambient level 0: the encoder lifts it to 1, so a trial
+        # writing 0 would read back 1 and be misreported as FAILED.
+        return str(MAX_AMBIENT_LEVEL if int(current) != MAX_AMBIENT_LEVEL else 1)
     elif control == "eq":
-        options = V2_EQ_PRESETS if protocol == "v2" else V1_EQ_PRESETS
-        for preset in options:
+        for preset in EQ_PRESETS:
             if preset != current:
                 return preset
     elif control == "auto-power-off":
-        if protocol == "v2":
-            options = V2_AUTO_POWER_OFF
-        elif "auto-power-off-timer" in features:
-            options = V1_AUTO_POWER_OFF
-        else:
-            options = V1_AUTO_POWER_OFF[:2]
-        for value in options:
+        for value in AUTO_POWER_OFF:
             if value != current:
                 return value
     elif control == "stc-sensitivity":
@@ -232,14 +201,6 @@ def choose_value(control: str, state: dict, protocol: str | None,
                 return value
     elif control == "connection-quality":
         for value in CONNECTION_QUALITY:
-            if value != current:
-                return value
-    elif control == "listening-mode":
-        for value in LISTENING_MODE:
-            if value != current:
-                return value
-    elif control == "bgm-room-size":
-        for value in BGM_ROOM_SIZE:
             if value != current:
                 return value
     return None
@@ -299,13 +260,13 @@ def restore(mac: str, control: str, before: dict) -> tuple[bool, str | None]:
     return restore_scalar(mac, control, original)
 
 
-def verify_one(mac: str, control: str, protocol: str | None) -> dict:
+def verify_one(mac: str, control: str) -> dict:
     initial = read_state(mac)
-    if not is_supported(control, initial, protocol):
+    if not is_supported(control, initial):
         return {"control": control, "status": "SKIPPED",
                 "reason": "not supported by this device"}
     before = initial
-    value = choose_value(control, initial, protocol, initial.get("features") or [])
+    value = choose_value(control, initial)
     if value is None:
         return {"control": control, "status": "SKIPPED",
                 "reason": "no alternative value is available"}
@@ -409,21 +370,20 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 2
 
-    protocol = state.get("protocol")
     named = bool(controls)
-    wanted = controls if named else [c for c in ORDER if is_supported(c, state, protocol)]
+    wanted = controls if named else [c for c in ORDER if is_supported(c, state)]
     if not wanted:
         print("verify: no supported controls to verify", file=sys.stderr)
         return 2
 
     print(
         f"Verifying {state.get('name') or address} "
-        f"({address}, {protocol or 'unknown'}) - {len(wanted)} control(s)"
+        f"({address}) - {len(wanted)} control(s)"
     )
 
     results = []
     for control in wanted:
-        outcome = verify_one(address, control, protocol)
+        outcome = verify_one(address, control)
         if outcome["status"] == "SKIPPED":
             print(f"verify: skipping {control}: {outcome['reason']}", file=sys.stderr)
             continue

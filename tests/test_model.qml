@@ -11,29 +11,34 @@ TestCase {
 
     function test_present_pinned_address_is_case_insensitive() {
         var devices = [
-            { address: "AA:BB:CC:DD:EE:01", name: "WH-1000XM6", connected: true },
-            { address: "11:22:33:44:55:66", name: "WH-1000XM6", connected: true }
+            { address: "AA:BB:CC:DD:EE:01", name: "WH-1000XM5", connected: true },
+            { address: "11:22:33:44:55:66", name: "WH-1000XM5", connected: true }
         ]
         verify(Model.present(devices, "aa:bb:cc:dd:ee:01"))
         verify(Model.present(
-            [{ address: "aa:bb:cc:dd:ee:01", name: "WH-1000XM6", connected: true }],
+            [{ address: "aa:bb:cc:dd:ee:01", name: "WH-1000XM5", connected: true }],
             "AA:BB:CC:DD:EE:01"))
         verify(!Model.present(devices, "99:88:77:66:55:44"))
     }
 
     function test_present_sony_name_when_unpinned() {
-        var names = ["WH-1000XM4", "WF-1000XM5", "WI-1000XM2", "LinkBuds S", "Sony WH-1000XM6"]
+        var names = ["WH-1000XM5", "wh-1000xm5", "Sony headphones"]
         for (var i = 0; i < names.length; i++)
             verify(Model.present(
                 [{ address: "AA:BB:CC:DD:EE:01", name: names[i], connected: true }], ""),
                 names[i])
+        var others = ["WF-1000XM5", "LinkBuds S", "WH-1000XM6"]
+        for (var j = 0; j < others.length; j++)
+            verify(!Model.present(
+                [{ address: "AA:BB:CC:DD:EE:01", name: others[j], connected: true }], ""),
+                others[j])
     }
 
     function test_present_rejects_disconnected_and_non_sony() {
         verify(!Model.present(
-            [{ address: "AA:BB:CC:DD:EE:01", name: "WH-1000XM4", connected: false }], ""))
+            [{ address: "AA:BB:CC:DD:EE:01", name: "WH-1000XM5", connected: false }], ""))
         verify(!Model.present(
-            [{ address: "AA:BB:CC:DD:EE:01", name: "WH-1000XM4", connected: false }],
+            [{ address: "AA:BB:CC:DD:EE:01", name: "WH-1000XM5", connected: false }],
             "aa:bb:cc:dd:ee:01"))
         verify(!Model.present(
             [{ address: "AA:BB:CC:DD:EE:01", name: "Keyboard", connected: true }], ""))
@@ -67,20 +72,10 @@ TestCase {
         compare(Model.refusedSummary({}), "")
     }
 
-    function test_availability_eq_needs_sbc_on_xm2() {
-        var marker = ["battery", "equalizer", "dsee", "nc-optimizer", "eq-sbc-only"]
-        var blocked = Model.availabilityFor({ connected: true, features: marker, codec: "LDAC" }, "eq")
-        verify(!blocked.available)
-        compare(blocked.reason, "Equalizer needs the SBC codec")
-        // Case-insensitive: lowercase ldac blocks too.
-        verify(!Model.availabilityFor({ connected: true, features: marker, codec: "ldac" }, "eq").available)
-        // SBC, an unknown codec, and a missing codec leave the row usable.
-        verify(Model.availabilityFor({ connected: true, features: marker, codec: "SBC" }, "eq").available)
-        verify(Model.availabilityFor({ connected: true, features: marker, codec: "unknown" }, "eq").available)
-        verify(Model.availabilityFor({ connected: true, features: marker }, "eq").available)
-        // No marker (XM4 on LDAC): available. Other rows on a blocked XM2: available.
-        var xm4 = { connected: true, features: ["battery", "equalizer", "dsee"], codec: "LDAC" }
-        verify(Model.availabilityFor(xm4, "eq").available)
-        verify(Model.availabilityFor({ connected: true, features: marker, codec: "LDAC" }, "dsee").available)
+    function test_availability_has_no_xm5_rule() {
+        compare(Model.AVAILABILITY_RULES.length, 0)
+        var xm5 = { connected: true, features: ["battery", "equalizer", "dsee"], codec: "LDAC" }
+        verify(Model.availabilityFor(xm5, "eq").available)
+        compare(Model.availabilityFor(xm5, "eq").reason, "")
     }
 }

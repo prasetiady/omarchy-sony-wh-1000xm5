@@ -142,6 +142,38 @@ class TestPanelOpen(PanelSourceMixin, unittest.TestCase):
                          r"keyCatcher\s*\.\s*forceActiveFocus\s*\(\s*\)")
 
 
+class TestSliderWheel(PanelSourceMixin, unittest.TestCase):
+    """The scroll wheel scrolls the panel; it never moves a slider.
+
+    PanelSlider turns each wheel step into a finished change, which would
+    write to the headphones while the user only meant to scroll. Every slider
+    therefore carries a WheelGuard bound to the panel's Flickable.
+    """
+
+    def slider_blocks(self):
+        blocks = []
+        for match in re.finditer(r"PanelSlider\s*\{", self.source):
+            depth = 0
+            for index in range(match.end() - 1, len(self.source)):
+                if self.source[index] == "{":
+                    depth += 1
+                elif self.source[index] == "}":
+                    depth -= 1
+                    if depth == 0:
+                        blocks.append(self.source[match.start():index + 1])
+                        break
+        return blocks
+
+    def test_every_slider_carries_a_wheel_guard(self):
+        blocks = self.slider_blocks()
+        self.assertGreater(len(blocks), 0)
+        for block in blocks:
+            self.assertIn("WheelGuard { flickable: flick }", block)
+
+    def test_the_panel_flickable_is_named_flick(self):
+        self.assertRegex(self.source, r"Flickable\s*\{\s*id:\s*flick\b")
+
+
 class TestServiceLoggingWiring(unittest.TestCase):
     """A logging click has to reach the daemon with the plugin's boot level."""
 
@@ -229,58 +261,6 @@ class TestPresenceWiring(unittest.TestCase):
         self.assertEqual(self.source.count("Timer {"), 1)
         self.assertRegex(self.source, r"id:\s*restartTimer[\s\S]{0,80}interval:\s*5000")
         self.assertNotRegex(self.presence_handler(), r"Timer\s*\{")
-
-
-class TestMprisWiring(unittest.TestCase):
-    """Switching the source away pauses playback on this machine, once.
-
-    There is no QML engine here, so Service.qml is read as text, following
-    TestPresenceWiring: enough to catch the MPRIS import going missing, the
-    pause decision moving off the pure Model rule, or a phone-side switch
-    (a state line through applyLine) pausing local playback.
-    """
-
-    def setUp(self):
-        with open(TestShellLaunch.SERVICE, encoding="utf-8") as handle:
-            self.source = handle.read()
-
-    def chooser(self):
-        # The chooser body only, so the other Service.qml text cannot satisfy
-        # the assertions below.
-        return self.source[
-            self.source.index("function choosePlaybackSource"):self.source.index("function refresh")]
-
-    def pauser(self):
-        # The pauser body only, so the chooser's call cannot satisfy the
-        # assertions below.
-        return self.source[
-            self.source.index("function pauseLocalPlayers"):self.source.index("function choosePlaybackSource")]
-
-    def test_the_service_imports_the_mpris_module(self):
-        self.assertRegex(self.source,
-                         r"(?m)^import\s+Quickshell\.Services\.Mpris\s*$")
-
-    def test_the_pause_decision_is_the_pure_model_rule(self):
-        self.assertRegex(self.chooser(), r"Model\s*\.\s*pausesLocalPlayback\s*\(")
-        self.assertRegex(self.chooser(), r"Model\s*\.\s*playbackSource\s*\(\s*state\s*\)")
-
-    def test_the_pause_asks_players_that_can_pause(self):
-        pauser = self.pauser()
-        self.assertRegex(pauser, r"Mpris\s*\.\s*players")
-        self.assertRegex(pauser, r"canPause")
-        self.assertRegex(pauser, r"pause\s*\(\s*\)")
-        # The chooser reaches the pauser through the pure rule, so picking
-        # another peer pauses and re-picking the current one does not.
-        self.assertRegex(self.chooser(), r"pauseLocalPlayers\s*\(\s*\)")
-
-    def test_the_pause_is_selection_only(self):
-        # The pause lives in the chooser the panel calls, so a state line the
-        # phone's switch arrives on never touches local playback.
-        self.assertRegex(self.source, r"function\s+choosePlaybackSource\s*\(")
-        apply = self.source[
-            self.source.index("function applyLine"):self.source.index("onHelperPathChanged")]
-        self.assertNotRegex(apply, r"pause\s*\(\s*\)")
-        self.assertNotRegex(apply, r"pausesLocalPlayback")
 
 
 class TestSessionWiring(PanelSourceMixin, unittest.TestCase):
@@ -419,14 +399,12 @@ class TestDirectRefresh(unittest.TestCase):
 
     def test_refresh_asks_the_device_again(self):
         class StubLink:
-            protocol = "v1"
-
             def __init__(self, address):
                 self.state = sonyhp.initial_state()
                 self.state["address"] = address
                 self.refreshes = 0
 
-            def connect(self, protocol=None):
+            def connect(self):
                 return 0
 
             def refresh(self):
@@ -437,7 +415,7 @@ class TestDirectRefresh(unittest.TestCase):
             def close(self):
                 pass
 
-        device = {"address": "AA:BB:CC:DD:EE:FF", "name": "WH-1000XM4", "protocol": "v1"}
+        device = {"address": "AA:BB:CC:DD:EE:FF", "name": "WH-1000XM5"}
         # The ambient environment may have SONY_HEADPHONES_DEMO set; "0" is the
         # documented off value, so the test takes the hardware path either way.
         with mock.patch.dict(os.environ, {"SONY_HEADPHONES_DEMO": "0"}), \
@@ -451,9 +429,9 @@ class TestDirectRefresh(unittest.TestCase):
     def test_demo_mode_reports_a_failing_set_like_the_hardware_path(self):
         with mock.patch.dict(os.environ, {"SONY_HEADPHONES_DEMO": "1"}):
             response = sonyhp.direct(
-                {"cmd": "set", "key": "connection-quality", "value": "stable"}, None)
+                {"cmd": "set", "key": "auto-power-off", "value": "3-hour"}, None)
         self.assertFalse(response["ok"])
-        self.assertIn("connection-quality", response["error"])
+        self.assertIn("3-hour", response["error"])
         self.assertIsInstance(response["state"], dict)
         self.assertTrue(response["state"]["connected"])
 
@@ -472,11 +450,10 @@ class TestDirectRefresh(unittest.TestCase):
         self.assertFalse(refusal["ok"])
         self.assertEqual(refusal["error"], "no sony-headphones daemon is running")
 
-    def test_the_v2_demo_reports_an_unsupported_power_off(self):
-        with mock.patch.dict(os.environ, {"SONY_HEADPHONES_DEMO": "v2"}):
+    def test_the_demo_powers_off(self):
+        with mock.patch.dict(os.environ, {"SONY_HEADPHONES_DEMO": "xm5"}):
             response = sonyhp.direct({"cmd": "power-off"}, None)
-        self.assertFalse(response["ok"])
-        self.assertIn("not supported", response["error"])
+        self.assertTrue(response["ok"], response.get("error"))
         self.assertEqual(response["state"]["protocol"], "v2")
 
 
@@ -516,9 +493,8 @@ class TestDiscoveryCache(unittest.TestCase):
     """Discovery caches in memory: a short-lived list and a lasting MAC hint.
 
     The cache exists to stop the daemon's retry loop from spawning
-    `bluetoothctl` continuously, but it stays a hint: Link's init handshake
-    still decides the protocol. Only the list is time-limited; a device that is
-    present keeps its protocol hint for the life of the process.
+    `bluetoothctl` continuously. Only the list is time-limited; a device that
+    advertises the control service is remembered for the life of the process.
     """
 
     def setUp(self):
@@ -528,7 +504,7 @@ class TestDiscoveryCache(unittest.TestCase):
         cache.start()
         self.addCleanup(cache.stop)
         self.calls = []
-        self.devices_output = "Device AA:BB:CC:DD:EE:FF WH-1000XM4\n"
+        self.devices_output = "Device AA:BB:CC:DD:EE:FF WH-1000XM5\n"
         self.info_output = "UUID: Vendor specific (%s)" % sonyhp.SERVICE_UUID
         bluetooth = mock.patch.object(sonyhp, "bluetoothctl", self.fake_bluetoothctl)
         bluetooth.start()
@@ -550,8 +526,8 @@ class TestDiscoveryCache(unittest.TestCase):
 
     def test_two_calls_inside_the_ttl_scan_once_with_one_info_per_device(self):
         self.devices_output = (
-            "Device AA:BB:CC:DD:EE:FF WH-1000XM4\n"
-            "Device 11:22:33:44:55:66 WH-1000XM6\n"
+            "Device AA:BB:CC:DD:EE:FF WH-1000XM5\n"
+            "Device 11:22:33:44:55:66 WH-1000XM5\n"
         )
         sonyhp.find_device()
         self.clock.now += 1.0
@@ -565,14 +541,14 @@ class TestDiscoveryCache(unittest.TestCase):
         sonyhp.find_device()
         self.assertEqual(len(self.scans()), 2)
 
-    def test_a_repeated_info_is_served_from_the_hint_cache(self):
+    def test_a_repeated_info_is_served_from_the_service_cache(self):
         sonyhp.find_device()
         self.clock.now += sonyhp.DISCOVERY_TTL + 0.1
         sonyhp.find_device()
         self.assertEqual(len(self.scans()), 2)
-        self.assertEqual(len(self.infos()), 1, "the per-MAC hint outlives the list")
+        self.assertEqual(len(self.infos()), 1, "the per-MAC service flag outlives the list")
 
-    def test_a_device_with_no_service_is_not_cached_as_a_negative_hint(self):
+    def test_a_device_with_no_service_is_not_cached_as_a_negative(self):
         self.info_output = "UUID: Audio Sink (0000110b-0000-1000-8000-00805f9b34fb)"
         self.assertIsNone(sonyhp.find_device())
         self.clock.now += sonyhp.DISCOVERY_TTL + 0.1
@@ -656,29 +632,26 @@ class TestJsonErrorPreservation(MainRunnerMixin, unittest.TestCase):
         self.assertEqual(len(lines), 1, out)
         payload = json.loads(lines[0])
         self.assertTrue(payload["error"], "the refusal reason must ride in state.error")
-        self.assertIn("connection-quality", payload["error"])
+        self.assertIn("unknown connection quality", payload["error"])
 
-    def test_the_v1_demo_names_the_cross_protocol_refusal(self):
-        code, out, _ = self.run_main("--json", "set", "connection-quality", "sound")
+    def test_the_demo_names_the_refusal(self):
+        code, out, _ = self.run_main("--json", "set", "eq", "heavy")
         self.assertNotEqual(code, 0)
         payload = json.loads(out)
-        self.assertEqual(
-            payload["error"],
-            "'connection-quality' is a v2 setting and cannot be sent over v1",
-        )
+        self.assertEqual(payload["error"], "unknown equalizer preset 'heavy'")
 
     def test_a_successful_json_set_keeps_error_null_and_the_new_state(self):
-        code, out, _ = self.run_main("--json", "set", "dsee", "off")
+        code, out, _ = self.run_main("--json", "set", "dsee", "on")
         self.assertEqual(code, 0, out)
         payload = json.loads(out)
         self.assertIsNone(payload["error"])
-        self.assertFalse(payload["dsee"])
+        self.assertTrue(payload["dsee"])
 
     def test_a_refused_json_set_keeps_its_stderr_and_exit_code(self):
         code, out, err = self.run_main("set", "connection-quality", "sound")
         self.assertEqual(code, 1)
         self.assertEqual(out, "")
-        self.assertIn("connection-quality", err)
+        self.assertIn("unknown connection quality", err)
 
     def test_json_logging_refusal_carries_the_reason(self):
         code, out, _ = self.run_main("--json", "logging", "all")
@@ -771,52 +744,49 @@ class TestSessionCli(MainRunnerMixin, unittest.TestCase):
 
 
 class TestDemoSelection(unittest.TestCase):
-    """SONY_HEADPHONES_DEMO picks which stand-in the helper carries."""
+    """SONY_HEADPHONES_DEMO switches the WH-1000XM5 stand-in on or off."""
 
-    def test_the_environment_maps_to_a_protocol_or_nothing(self):
+    def test_the_environment_maps_to_the_xm5_or_nothing(self):
         cases = {
             "": None, "0": None,
-            "1": "v1", "true": "v1", "yes": "v1",
-            "v2": "v2", "2": "v2",
+            "1": "xm5", "true": "xm5", "yes": "xm5", "xm5": "xm5", "v2": "xm5",
         }
         for setting, expected in cases.items():
             with self.subTest(setting=setting):
                 with mock.patch.dict(os.environ, {"SONY_HEADPHONES_DEMO": setting}):
                     self.assertEqual(sonyhp.demo_mode(), expected)
-                    self.assertEqual(bool(sonyhp.demo_mode()), expected is not None)
 
-    def test_each_setting_picks_its_stand_in(self):
-        cases = (("1", sonyhp.DemoLink), ("v2", sonyhp.DemoLinkV2), ("2", sonyhp.DemoLinkV2))
-        for setting, expected in cases:
+    def test_every_demo_setting_picks_the_xm5_stand_in(self):
+        for setting in ("1", "xm5", "v2"):
             with self.subTest(setting=setting):
                 with mock.patch.dict(os.environ, {"SONY_HEADPHONES_DEMO": setting}):
-                    self.assertIs(type(sonyhp.demo_link()), expected)
+                    self.assertIs(type(sonyhp.demo_link()), sonyhp.DemoLink)
 
-    def test_direct_reports_the_v2_state(self):
-        with mock.patch.dict(os.environ, {"SONY_HEADPHONES_DEMO": "v2"}):
+    def test_direct_reports_the_xm5_state(self):
+        with mock.patch.dict(os.environ, {"SONY_HEADPHONES_DEMO": "xm5"}):
             response = sonyhp.direct({"cmd": "refresh"}, None)
         self.assertTrue(response["ok"])
         self.assertEqual(response["state"]["protocol"], "v2")
-        for key in ("dsee", "connection_quality", "listening_mode"):
+        for key in ("dsee", "connection_quality", "touch_sensor"):
             self.assertIsNotNone(response["state"][key], key)
 
-    def test_the_daemon_connects_the_named_stand_in(self):
-        with mock.patch.dict(os.environ, {"SONY_HEADPHONES_DEMO": "v2"}):
+    def test_the_daemon_connects_the_stand_in(self):
+        with mock.patch.dict(os.environ, {"SONY_HEADPHONES_DEMO": "xm5"}):
             daemon = sonyhp.Daemon()
             daemon.publish = mock.Mock()
             daemon.try_connect()
-        self.assertIsInstance(daemon.link, sonyhp.DemoLinkV2)
-        self.assertEqual(daemon.link.state["protocol"], "v2")
+        self.assertIsInstance(daemon.link, sonyhp.DemoLink)
+        self.assertEqual(daemon.link.state["name"], "WH-1000XM5 (demo)")
 
 
 class TestDemoSubprocess(unittest.TestCase):
-    """The whole helper, run the way the widget runs it, against the v2 demo."""
+    """The whole helper, run the way the widget runs it, against the demo."""
 
-    def test_v2_demo_status_reports_the_v2_state(self):
+    def test_demo_status_reports_the_xm5_state(self):
         runtime = tempfile.mkdtemp()
         os.chmod(runtime, 0o700)
         self.addCleanup(shutil.rmtree, runtime, True)
-        env = {"SONY_HEADPHONES_DEMO": "v2", "XDG_RUNTIME_DIR": runtime}
+        env = {"SONY_HEADPHONES_DEMO": "xm5", "XDG_RUNTIME_DIR": runtime}
         done = subprocess.run(
             [HELPER, "--json", "status"],
             capture_output=True, text=True, timeout=30, env=env,
@@ -824,7 +794,8 @@ class TestDemoSubprocess(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         state = json.loads(done.stdout)
         self.assertEqual(state["protocol"], "v2")
-        for key in ("dsee", "connection_quality", "listening_mode"):
+        self.assertEqual(state["name"], "WH-1000XM5 (demo)")
+        for key in ("dsee", "connection_quality", "touch_sensor", "voice_notifications"):
             self.assertIsNotNone(state[key], key)
 
 

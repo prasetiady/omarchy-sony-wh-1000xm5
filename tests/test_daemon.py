@@ -517,7 +517,7 @@ class DemoDaemonMixin(LoggingResetMixin):
     mixin rather than two copies of the same connect/answer pair.
     """
 
-    # Which demo command set the stand-in speaks; a v2 test overrides it.
+    # Any non-empty setting other than "0" starts the WH-1000XM5 stand-in.
     DEMO = "1"
 
     def setUp(self):
@@ -796,25 +796,25 @@ class TestWriteThenVerify(DemoDaemonMixin, unittest.TestCase):
     def test_a_confirmed_set_is_pending_then_neither_pending_nor_refused(self):
         self.connect()
         lines = self.subscribe()
-        response = self.answer({"cmd": "set", "key": "dsee", "value": "off"})
+        response = self.answer({"cmd": "set", "key": "dsee", "value": "on"})
         self.assertTrue(response["ok"])
         self.assertTrue(any(payload.get("pending") == ["dsee"]
                             for payload in self.payloads(lines)),
                         "the intermediate pending state must be published")
         self.assertEqual(response["state"]["pending"], [])
         self.assertEqual(response["state"]["refused"], {})
-        self.assertIs(response["state"]["dsee"], False)
+        self.assertIs(response["state"]["dsee"], True)
 
     def test_a_stubborn_set_is_refused_and_reported(self):
         self.connect()
         self.daemon.link.device.stubborn = True
         lines = self.subscribe()
-        response = self.answer({"cmd": "set", "key": "dsee", "value": "off"})
+        response = self.answer({"cmd": "set", "key": "dsee", "value": "on"})
         self.assertTrue(response["ok"])
         self.assertEqual(response["state"]["pending"], [])
         self.assertIn("the headphones did not change dsee",
                       response["state"]["refused"]["dsee"])
-        self.assertIs(response["state"]["dsee"], True)
+        self.assertIs(response["state"]["dsee"], False)
         self.assertTrue(any((payload.get("refused") or {}).get("dsee")
                             for payload in self.payloads(lines)),
                         "the refusal must be published")
@@ -822,13 +822,13 @@ class TestWriteThenVerify(DemoDaemonMixin, unittest.TestCase):
     def test_a_later_success_clears_the_refusal(self):
         self.connect()
         self.daemon.link.device.stubborn = True
-        refused = self.answer({"cmd": "set", "key": "dsee", "value": "off"})
+        refused = self.answer({"cmd": "set", "key": "dsee", "value": "on"})
         self.assertIn("dsee", refused["state"]["refused"])
         self.daemon.link.device.stubborn = False
-        response = self.answer({"cmd": "set", "key": "dsee", "value": "off"})
+        response = self.answer({"cmd": "set", "key": "dsee", "value": "on"})
         self.assertEqual(response["state"]["refused"], {})
         self.assertEqual(response["state"]["pending"], [])
-        self.assertIs(response["state"]["dsee"], False)
+        self.assertIs(response["state"]["dsee"], True)
 
     def test_json_status_emits_both_fields(self):
         # No hand-built state: a stubborn set through the daemon produces a
@@ -836,7 +836,7 @@ class TestWriteThenVerify(DemoDaemonMixin, unittest.TestCase):
         # the live state (only the socket hop to run_request is stubbed).
         self.connect()
         self.daemon.link.device.stubborn = True
-        refused = self.answer({"cmd": "set", "key": "dsee", "value": "off"})
+        refused = self.answer({"cmd": "set", "key": "dsee", "value": "on"})
         self.assertIn("dsee", refused["state"]["refused"])
         args = sonyhp.build_parser().parse_args(["--json", "status"])
         live = {"ok": True, "state": self.daemon.state()}
@@ -848,64 +848,6 @@ class TestWriteThenVerify(DemoDaemonMixin, unittest.TestCase):
         self.assertEqual(payload["pending"], [])
         self.assertEqual(payload["refused"],
                          {"dsee": "the headphones did not change dsee"})
-
-
-class TestBackgroundMusicResetGuard(DemoDaemonMixin, unittest.TestCase):
-    """A link lost on a Background-music write is explained, not left bare.
-
-    A digital assistant makes the device refuse Background music — Sound
-    Connect greys the setting out and a write makes the headphones reset. No
-    record the helper reads carries that flag, so the only signal is the link
-    dying on the write; the daemon turns that into a refused row with a reason
-    instead of a bare connection error. Every run stays on the demo transport.
-    """
-
-    DEMO = "v2"
-
-    def setUp(self):
-        super().setUp()
-        # Background music and listening mode are v2-only, so the stand-in has
-        # to be the XM6 one for a write to reach the wire at all.
-        self.daemon.demo_device = sonyhp.DemoDeviceV2()
-
-    def dead_on_write(self, link):
-        def boom(*_args, **_kwargs):
-            raise OSError("the headphones reset")
-        link.write = boom
-
-    def lose_after(self, key, value):
-        self.connect()
-        self.dead_on_write(self.daemon.link)
-        with self.assertRaises(OSError):
-            sonyhp.apply_setting(self.daemon.link, key, value)
-        with contextlib.redirect_stdout(io.StringIO()):
-            self.daemon.lose_link("the headphones reset")
-        return self.daemon.state()
-
-    def test_a_lost_link_on_a_bgm_write_carries_the_reason(self):
-        state = self.lose_after("bgm-room-size", "cafe")
-        self.assertIn("bgm-room-size", state["refused"])
-        self.assertIn("digital assistant", state["refused"]["bgm-room-size"])
-
-    def test_listening_mode_is_guarded_too(self):
-        state = self.lose_after("listening-mode", "background-music")
-        self.assertIn("listening-mode", state["refused"])
-
-    def test_a_lost_link_on_another_setting_is_not_blamed_on_the_assistant(self):
-        self.connect()
-        self.dead_on_write(self.daemon.link)
-        with self.assertRaises(OSError):
-            sonyhp.apply_setting(self.daemon.link, "dsee", "off")
-        with contextlib.redirect_stdout(io.StringIO()):
-            self.daemon.lose_link("the headphones reset")
-        self.assertEqual(self.daemon.state()["refused"], {})
-
-    def test_a_fresh_attempt_clears_the_explanation(self):
-        state = self.lose_after("bgm-room-size", "cafe")
-        self.assertIn("bgm-room-size", state["refused"])
-        response = self.answer({"cmd": "set", "key": "bgm-room-size", "value": "cafe"})
-        self.assertEqual(response["state"]["refused"], {})
-        self.assertEqual(response["state"]["pending"], [])
 
 
 class TestReconnectBackoff(DemoDaemonMixin, unittest.TestCase):
@@ -991,23 +933,24 @@ class TestControlChannelBusy(unittest.TestCase):
 
 
 class TestSettingPrecheck(DemoDaemonMixin, unittest.TestCase):
-    """A set the confirmed generation cannot carry never opens a link.
+    """A set the known device cannot carry never opens a link.
 
     The pre-check runs the pure settings builder against the known state
     before with_link can dial, so a bad key is refused without stealing the
     one control session from the phone holding it.
     """
 
-    def known_v2(self):
+    def known_xm5(self):
+        # No touch panel slot has named itself, so touch-sensor is not offered.
         state = sonyhp.initial_state()
         state["protocol"] = "v2"
-        state["name"] = "WH-1000XM6"
-        state["features"] = sonyhp.features_for("WH-1000XM6", "v2")
+        state["name"] = "WH-1000XM5"
+        state["features"] = sorted(sonyhp.XM5_FEATURES)
         self.daemon.last_values = state
 
-    def test_a_key_the_confirmed_generation_cannot_carry_never_opens_a_link(self):
-        self.known_v2()
-        device = {"address": "AA:BB:CC:DD:EE:FF", "name": "WH-1000XM6"}
+    def test_a_key_the_known_device_cannot_carry_never_opens_a_link(self):
+        self.known_xm5()
+        device = {"address": "AA:BB:CC:DD:EE:FF", "name": "WH-1000XM5"}
         with mock.patch.object(sonyhp, "find_device", return_value=device), \
                 mock.patch.object(sonyhp.RfcommTransport, "open") as opener:
             response = self.answer({"cmd": "set", "key": "touch-sensor", "value": "off"})
@@ -1016,7 +959,7 @@ class TestSettingPrecheck(DemoDaemonMixin, unittest.TestCase):
         opener.assert_not_called()
 
     def test_a_supported_key_passes_the_precheck(self):
-        self.known_v2()
+        self.known_xm5()
         self.assertIsNone(self.daemon.precheck_setting(
             {"cmd": "set", "key": "dsee", "value": "off"}))
 
@@ -1155,11 +1098,11 @@ class TestLogging(LoggingResetMixin, unittest.TestCase):
         with mock.patch.dict(os.environ, {"SONY_HEADPHONES_DEMO": "1"}), \
                 contextlib.redirect_stdout(io.StringIO()):
             response = daemon.handle_command(
-                {"cmd": "set", "key": "connection-quality", "value": "stable"})
+                {"cmd": "set", "key": "auto-power-off", "value": "3-hour"})
         self.assertFalse(response["ok"])
         text = self.read_log()
         self.assertIn("command failed", text)
-        self.assertIn("connection-quality", text)
+        self.assertIn("auto-power-off", text)
 
     def test_an_applied_command_is_logged_with_its_key_and_value(self):
         sonyhp.configure_logging("all")
@@ -1201,8 +1144,8 @@ class TestLogging(LoggingResetMixin, unittest.TestCase):
     def test_a_parser_error_swallowed_by_the_boundary_is_logged(self):
         sonyhp.configure_logging("errors")
         link = sonyhp.DemoLink()
-        link.adapter.apply = mock.Mock(side_effect=IndexError("boom"))
-        link.dispatch(sonyhp.MSG_COMMAND_1, bytes([0x11, 0x00, 0x5A, 0x01]))
+        with mock.patch.object(sonyhp, "apply_payload_v2", side_effect=IndexError("boom")):
+            link.dispatch(sonyhp.MSG_COMMAND_1, bytes([0x23, 0x00, 0x5A, 0x01]))
         self.assertIn("parser error ignored", self.read_log())
 
     def test_the_cli_logging_subcommand_reports_the_daemon_answer(self):
@@ -1273,7 +1216,7 @@ class TestTraceFile(unittest.TestCase):
         self.addCleanup(shutil.rmtree, runtime, True)
         self.addCleanup(shutil.rmtree, cache, True)
         env = {
-            "SONY_HEADPHONES_DEMO": "v2",
+            "SONY_HEADPHONES_DEMO": "xm5",
             "XDG_RUNTIME_DIR": runtime,
             "XDG_CACHE_HOME": cache,
             "SONY_HEADPHONES_TRACE": self.path,
