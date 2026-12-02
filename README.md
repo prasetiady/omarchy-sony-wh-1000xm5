@@ -5,7 +5,7 @@ An [Omarchy](https://omarchy.org) bar widget that controls the Sony WH-1000XM5 w
 This is a fork of [gabamnml/omarchy-sony-headphones](https://github.com/gabamnml/omarchy-sony-headphones) that supports the WH-1000XM5 only. For other Sony headphones, use the original.
 
 <p align="center">
-  <img src="preview.png" alt="The panel for a WH-1000XM5 at 52% battery over AAC, with the noise control, sound, Speak-to-Chat, and headphones sections" width="420">
+  <img src="preview.png" alt="The panel for a WH-1000XM5 at 52% battery over AAC in ambient sound mode, with the ambient sound level, Focus on Voice, and the sound, Speak-to-Chat, and headphones sections" width="420">
 </p>
 
 ## Bar and panel
