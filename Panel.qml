@@ -60,9 +60,7 @@ Panel {
     idleSeconds: root.idleSeconds
   }
 
-  // A greyed row is a no-op: no write leaves for the helper.
   function activateRow(key) {
-    if (!Model.availabilityFor(sony.state, key).available) return
     if (key === "focus") sony.toggle("focus-on-voice", "focus_on_voice")
     else if (key === "dsee") sony.toggle("dsee", "dsee")
     else if (key === "stc") sony.toggle("speak-to-chat", "speak_to_chat")
@@ -511,35 +509,19 @@ Panel {
     wrapMode: Text.WordWrap
   }
 
-  // A toggle card. A row the model lacks is hidden; a row that another
-  // setting blocks is dimmed, ignores clicks, and names the reason in a
-  // tooltip. A write in flight adds " …" to the label, and a refused one
-  // turns the card the urgent colour.
+  // A toggle card, hidden when its row is not in Model.rowsFor. A write in
+  // flight adds " …" to the label, and a refused one turns the card the
+  // urgent colour.
   component SettingToggle: Item {
     id: toggleRow
     property string rowKey: ""
     property string label: ""
     property string description: ""
     property bool checked: false
-    readonly property var availability: Model.availabilityFor(sony.state, rowKey)
-    readonly property bool available: availability.available
 
     visible: root.hasRow(rowKey)
     width: column.width
     implicitHeight: toggle.implicitHeight
-
-    MouseArea {
-      id: toggleMouse
-      anchors.fill: parent
-      hoverEnabled: true
-      acceptedButtons: Qt.NoButton
-    }
-
-    PanelToolTip {
-      visible: toggleMouse.containsMouse && !toggleRow.available
-      text: toggleRow.availability.reason
-      fontFamily: root.fontFamily
-    }
 
     Toggle {
       id: toggle
@@ -549,17 +531,12 @@ Panel {
       checked: toggleRow.checked
       foreground: Model.refusedReason(sony.state, toggleRow.rowKey) !== "" ? Color.urgent : root.foreground
       fontFamily: root.fontFamily
-      enabled: toggleRow.available
-      opacity: toggleRow.available ? 1.0 : 0.5
-      onClicked: {
-        if (!toggleRow.available) return
-        root.activateRow(toggleRow.rowKey)
-      }
+      onClicked: root.activateRow(toggleRow.rowKey)
     }
   }
 
-  // A labelled full-width dropdown, with the same availability, pending, and
-  // refused handling as SettingToggle.
+  // A labelled full-width dropdown, with the same row, pending, and refused
+  // handling as SettingToggle.
   component SettingDropdown: Item {
     id: dropdownRow
     property string rowKey: ""
@@ -567,25 +544,10 @@ Panel {
     property var options: []
     property string current: ""
     signal picked(string value)
-    readonly property var availability: Model.availabilityFor(sony.state, rowKey)
-    readonly property bool available: availability.available
 
     visible: root.hasRow(rowKey)
     width: column.width
     implicitHeight: dropdown.implicitHeight
-
-    MouseArea {
-      id: dropdownMouse
-      anchors.fill: parent
-      hoverEnabled: true
-      acceptedButtons: Qt.NoButton
-    }
-
-    PanelToolTip {
-      visible: dropdownMouse.containsMouse && !dropdownRow.available
-      text: dropdownRow.availability.reason
-      fontFamily: root.fontFamily
-    }
 
     Dropdown {
       id: dropdown
@@ -595,10 +557,7 @@ Panel {
       value: dropdownRow.current
       foreground: Model.refusedReason(sony.state, dropdownRow.rowKey) !== "" ? Color.urgent : root.foreground
       fontFamily: root.fontFamily
-      enabled: dropdownRow.available
-      opacity: dropdownRow.available ? 1.0 : 0.5
       onChanged: function(v) {
-        if (!dropdownRow.available) return
         if (v !== dropdownRow.current) dropdownRow.picked(v)
         // Dropdown assigns `value` on a pick, which drops this binding.
         value = Qt.binding(function() { return dropdownRow.current })

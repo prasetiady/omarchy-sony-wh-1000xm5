@@ -73,9 +73,9 @@ groups the settings into sections: noise control, sound, Speak-to-Chat, and
 headphones. `Esc` closes it. The scroll wheel scrolls the panel; it never moves
 the ambient sound slider.
 
-A row the headphones do not support is not drawn at all. A row that exists but
-is blocked right now is drawn greyed, with the reason in a tooltip, and clicking
-it does nothing.
+A row is drawn only when the headphones support it and the current state uses
+it. For example, the ambient sound level and Focus on Voice show only in
+ambient sound mode, because the WH-1000XM5 ignores them in the other modes.
 
 ### A keybinding
 
@@ -117,7 +117,7 @@ These are the rows the panel draws, and what they change on the headphones.
 | Equalizer | The classic table (Off, Bright, Excited, Mellow, Relaxed, Vocal, Treble boost, Bass boost, Speech, Manual) and a six-value curve (clear bass plus five bands) through the CLI |
 | DSEE Extreme | Upscaling of compressed audio |
 | Connection priority | Sound quality (LDAC) or a stable connection. The panel calls the row Bluetooth connection. CLI: `connection-quality` (`sound-quality` or `stable`) or the alias `priority` (`sound-quality` or `connection`). A stable connection drops LDAC until PipeWire's audio link is set up again; the helper reconnects that profile if the headphones do not |
-| Codec | The A2DP profile PipeWire is using. Listed only when the card offers some: LDAC, aptX HD, aptX, AAC, LC3, SBC-XQ, SBC. A switch counts once PipeWire reports it; another device already streaming that codec is the usual reason it does not |
+| Codec | The A2DP profile PipeWire is using. Listed only when the card offers some: LDAC, AAC, LC3, SBC-XQ, SBC. A switch counts once PipeWire reports it; another device already streaming that codec is the usual reason it does not |
 | Speak-to-Chat | On or off, sensitivity, resume timeout |
 | Pause when taken off, voice guidance | On or off |
 | Touch controls | The earcup touch panel. Switching it off asks the headphones for confirmation, and they drop the link to apply it; the helper reconnects |
@@ -221,7 +221,6 @@ human-readable `status` table does not show refusal reasons.
 
 ### A setting will not take
 
-- If the row is greyed, hover it: the tooltip names what is blocking it.
 - If the row shows a refusal, the message says the headphones did not change
   the value. A refusal is cleared by writing the same setting again.
 - The headphones can answer a write and then discard it. The settings and

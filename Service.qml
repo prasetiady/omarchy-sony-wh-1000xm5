@@ -32,7 +32,6 @@ Item {
   // A deliberate release keeps the last reported values, so the panel and the
   // bar keep drawing a device: `showing` is the predicate for presenting one.
   readonly property bool showing: Model.hasState(state)
-  readonly property bool busy: setProcess.running || sessionProcess.running
 
   // True while the pinned headset is connected at the Bluetooth level. It is
   // read from Quickshell's Bluetooth service so connect/disconnect arrive as
@@ -164,15 +163,6 @@ Item {
     set(key, value, patch)
   }
 
-  // The log level lives in the daemon, not the headphones, so this works
-  // whether or not a device is connected.
-  function setLogging(level) {
-    if (helperPath === "") return
-    optimistic({ logging: level })
-    loggingProcess.command = argv(["--json", "logging", String(level)])
-    loggingProcess.running = true
-  }
-
   // The control session belongs to the daemon too, so releasing and reclaiming
   // work without the headphones being connected. Paint the switch immediately
   // and let the daemon's next state line be authoritative.
@@ -288,25 +278,6 @@ Item {
     // helper — no follow-up status. Only a failure refreshes, to recover a
     // state the reply left uncertain; the stderr handler still runs so a
     // human-readable message reaches lastError.
-    onExited: function(exitCode) {
-      if (exitCode === 0) root.lastError = ""
-      else root.refresh()
-    }
-  }
-
-  Process {
-    id: loggingProcess
-    running: false
-    clearEnvironment: true
-    environment: root.helperEnvironment
-    command: []
-    stdout: SplitParser { onRead: function(line) { root.applyLine(line) } }
-    stderr: SplitParser { onRead: function(line) {
-      var text = String(line || "").trim()
-      if (text !== "") root.lastError = text
-    } }
-    // Same one-spawn rule as setProcess: the --json logging reply is the
-    // authoritative state, and only a failure falls back to a status refresh.
     onExited: function(exitCode) {
       if (exitCode === 0) root.lastError = ""
       else root.refresh()

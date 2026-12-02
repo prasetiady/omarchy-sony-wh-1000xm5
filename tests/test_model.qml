@@ -71,11 +71,4 @@ TestCase {
         verify(summary.indexOf("no eq") !== -1, summary)
         compare(Model.refusedSummary({}), "")
     }
-
-    function test_availability_has_no_xm5_rule() {
-        compare(Model.AVAILABILITY_RULES.length, 0)
-        var xm5 = { connected: true, features: ["battery", "equalizer", "dsee"], codec: "LDAC" }
-        verify(Model.availabilityFor(xm5, "eq").available)
-        compare(Model.availabilityFor(xm5, "eq").reason, "")
-    }
 }

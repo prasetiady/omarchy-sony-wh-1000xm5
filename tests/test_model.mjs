@@ -21,7 +21,7 @@ const names = [
   "stateText", "tooltip", "nextMode", "clampLevel", "sessionLabel",
   "present", "hasState", "SESSION_IDLE_MIN", "SESSION_IDLE_MAX",
   "SESSION_IDLE_DEFAULT", "clampSessionIdle", "settingKeyForRow", "isPending",
-  "refusedReason", "refusedSummary", "availabilityFor", "AVAILABILITY_RULES"
+  "refusedReason", "refusedSummary"
 ]
 const Model = new Function(source + `\nreturn { ${names.join(", ")} }`)()
 
@@ -323,15 +323,6 @@ test("refusedSummary joins every refusal into one line", function() {
   assert.ok(summary.indexOf("no eq") !== -1, summary)
   assert.equal(Model.refusedSummary({}), "")
   assert.equal(Model.refusedSummary(null), "")
-})
-
-test("availabilityFor leaves every XM5 row available", function() {
-  assert.deepEqual(Model.AVAILABILITY_RULES, [])
-  for (const row of Model.rowsFor(xm5({ codecs: ["LDAC"] }))) {
-    assert.deepEqual(Model.availabilityFor(xm5({ codec: "LDAC" }), row),
-                     { available: true, reason: "" }, row)
-  }
-  assert.deepEqual(Model.availabilityFor(xm5(), "mystery"), { available: true, reason: "" })
 })
 
 if (failures > 0) {

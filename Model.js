@@ -225,35 +225,6 @@ function tooltip(state) {
   return deviceLabel(state) + (level >= 0 ? " · " + level + "%" : "")
 }
 
-function optionLabel(options, value) {
-  for (var i = 0; i < options.length; i++) {
-    if (options[i].value === value) return options[i].label
-  }
-  return value || ""
-}
-
-// -- availability -----------------------------------------------------------
-
-// One rule per blocked-by-another-setting row: which row it gates, the reason
-// the tooltip shows, and the predicate on the state, for example
-// { row: "eq", reason: "...", blocked: function(state) { ... } }. No WH-1000XM5
-// row is blocked by another setting today, so the list is empty. More rules
-// are data, not code: add a line here, not a branch in availabilityFor.
-var AVAILABILITY_RULES = []
-
-// Whether the row is usable right now. A missing capability stays hidden via
-// rowsFor; this is only for a row that exists but is blocked by another
-// setting: shown, its control greyed, the reason in a tooltip. Anything with
-// no rule is available.
-function availabilityFor(state, rowKey) {
-  for (var i = 0; i < AVAILABILITY_RULES.length; i++) {
-    var rule = AVAILABILITY_RULES[i]
-    if (rule.row === rowKey && rule.blocked(state))
-      return { available: false, reason: rule.reason }
-  }
-  return { available: true, reason: "" }
-}
-
 // -- write-then-verify ------------------------------------------------------
 
 // A row is a UI name ("focus", "stc") while the helper keys pending/refused by

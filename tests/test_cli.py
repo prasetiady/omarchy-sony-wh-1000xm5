@@ -63,7 +63,7 @@ class TestShellLaunch(unittest.TestCase):
 
     def test_every_process_runs_with_the_minimal_environment(self):
         processes = self.source.count("Process {")
-        self.assertEqual(processes, 5)
+        self.assertEqual(processes, 4)
         self.assertEqual(self.source.count("clearEnvironment: true"), processes)
         self.assertEqual(self.source.count("environment: root.helperEnvironment"), processes)
 
@@ -93,7 +93,7 @@ class TestShellLaunch(unittest.TestCase):
         # The parser folds the reply into state; only a failure resyncs, so a
         # successful toggle never spawns a second helper.
         assert_one_spawn_refreshes_only_on_failure(
-            self, self.source, "id: setProcess", "id: loggingProcess")
+            self, self.source, "id: setProcess", "id: sessionProcess")
 
 
 class PanelSourceMixin:
@@ -175,22 +175,11 @@ class TestSliderWheel(PanelSourceMixin, unittest.TestCase):
 
 
 class TestServiceLoggingWiring(unittest.TestCase):
-    """A logging click has to reach the daemon with the plugin's boot level."""
+    """The daemon boots with the plugin's log level."""
 
     def setUp(self):
         with open(TestShellLaunch.SERVICE, encoding="utf-8") as handle:
             self.source = handle.read()
-
-    def test_the_logging_process_sends_the_level_as_json(self):
-        # Copy of set(): one --json process whose reply is the new state.
-        self.assertRegex(self.source,
-                         r'argv\(\s*\[\s*"--json"\s*,\s*"logging"\s*,\s*String\(level\)\s*\]\s*\)')
-
-    def test_the_logging_process_is_one_spawn_and_refreshes_only_on_failure(self):
-        # Same one-spawn rule as set(): the --json reply is authoritative, and
-        # only a failure falls back to a status refresh.
-        assert_one_spawn_refreshes_only_on_failure(
-            self, self.source, "id: loggingProcess", "id: sessionProcess")
 
     def test_the_log_level_boots_from_the_plugin_setting(self):
         self.assertRegex(self.source, r"env\.SONY_HEADPHONES_LOG\s*=\s*root\.logging")
@@ -356,42 +345,6 @@ class TestWriteThenVerifyWiring(PanelSourceMixin, unittest.TestCase):
         self.assertRegex(self.service, r"function\s+pendingPatch\s*\(\s*key\s*\)")
         self.assertRegex(self.service, r"pending\s*\.\s*push\s*\(\s*key\s*\)")
         self.assertRegex(self.service, r"optimistic\s*\(\s*next\s*\)")
-
-
-class TestAvailabilityWiring(PanelSourceMixin, unittest.TestCase):
-    """A blocked setting greys out with a reason instead of hiding.
-
-    There is no QML engine here, so Panel.qml is read as text, following
-    PanelSourceMixin: enough to pin the per-row availability read, the
-    tooltip carrying the reason, the dimmed control and the early-return
-    guard that makes activating a greyed row a no-op.
-    """
-
-    def test_the_rows_read_availability(self):
-        self.assertRegex(self.source,
-                         r"Model\s*\.\s*availabilityFor\s*\(\s*sony\s*\.\s*state\s*,")
-
-    def test_the_blocked_reason_rides_in_a_tooltip(self):
-        # The tooltip is the shell's own surface, so it takes the theme's
-        # [tooltip] colors, radius and shared delay. Qt's attached ToolTip is
-        # the unstyled default, so its return is the regression this pins.
-        self.assertNotIn("ToolTip.text", self.source)
-        self.assertRegex(self.source, r"PanelToolTip\s*\{")
-        self.assertRegex(self.source, r"visible:\s*\w+\s*\.\s*containsMouse")
-        self.assertRegex(self.source, r"availability\s*\.\s*reason")
-
-    def test_the_control_dims_while_staying_enabled_otherwise(self):
-        self.assertRegex(self.source, r"enabled:\s*\w+\.available")
-        self.assertRegex(self.source, r"opacity:\s*\w+\.available\s*\?\s*1\.0\s*:\s*0\.5")
-
-    def test_activating_a_greyed_row_is_a_no_op(self):
-        # The click/pick handlers bail before any write, and the shared
-        # keyboard paths (activateRow, adjustCursorRow) do the same.
-        self.assertRegex(self.source, r"if\s*\(\s*!\w+\.available\s*\)\s*return")
-        self.assertRegex(
-            self.source,
-            r"if\s*\(\s*!Model\s*\.\s*availabilityFor\s*\(\s*sony\s*\.\s*state\s*,"
-            r"\s*\w+\s*\)\s*\.\s*available\s*\)\s*return")
 
 
 class TestDirectRefresh(unittest.TestCase):

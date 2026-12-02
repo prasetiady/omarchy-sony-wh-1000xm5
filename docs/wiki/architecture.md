@@ -216,10 +216,6 @@ daemon runs the builder as a pre-check (`Daemon.precheck_setting`) so a key the
 device cannot carry never costs a connect. The settings table is in
 [../agents.md](../agents.md#settings).
 
-`Model.availabilityFor` is the hook for a row that exists but is blocked by
-another setting: shown, greyed, with the reason in a tooltip. No WH-1000XM5
-row needs it today, so `Model.AVAILABILITY_RULES` is empty.
-
 ## The Transport seam
 
 `Transport` moves bytes and says when the peer is gone; `Link` owns framing,

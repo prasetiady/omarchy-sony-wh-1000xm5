@@ -361,7 +361,7 @@ STC_SENSITIVITY_FROM_CODE = {v: k for k, v in STC_SENSITIVITY.items()}
 STC_TIMEOUT = {"short": 0x00, "standard": 0x01, "long": 0x02, "off": 0x03}
 STC_TIMEOUT_FROM_CODE = {v: k for k, v in STC_TIMEOUT.items()}
 
-AUDIO_CODECS = {0x00: "unknown", 0x01: "SBC", 0x02: "AAC", 0x10: "LDAC", 0x20: "aptX", 0x21: "aptX HD"}
+AUDIO_CODECS = {0x00: "unknown", 0x01: "SBC", 0x02: "AAC", 0x10: "LDAC"}
 
 # What the WH-1000XM5 honours. A connected Sony device is offered this set;
 # "touch-sensor" joins it once the device names its touch-panel slot. Voice
@@ -1088,7 +1088,7 @@ PACTL_CANDIDATES = ("/usr/bin/pactl", "/bin/pactl", "/usr/local/bin/pactl")
 PACTL_ENV = {"PATH": "/usr/bin:/bin", "LC_ALL": "C"}
 PROFILE_CODEC_RE = re.compile(r"\bcodec ([A-Za-z0-9][A-Za-z0-9 ._+-]*)\)$")
 # Best first, which is how the panel lists them.
-CODEC_ORDER = ("LDAC", "aptX HD", "aptX", "AAC", "LC3", "SBC-XQ", "SBC")
+CODEC_ORDER = ("LDAC", "AAC", "LC3", "SBC-XQ", "SBC")
 CODEC_SWITCH_TIMEOUT = 4.0
 # A new priority can take the audio link down for about seven seconds, and
 # reconnecting it ourselves costs a few more. The CLI waits this long so it
@@ -1216,7 +1216,6 @@ def wire_codec(name: str | None) -> int:
     """
     return {
         "LDAC": 0x10, "AAC": 0x02, "SBC": 0x01, "SBC-XQ": 0x01,
-        "aptX": 0x20, "aptX HD": 0x21,
     }.get(name or "", 0x01)
 
 
@@ -3927,8 +3926,8 @@ def build_parser() -> argparse.ArgumentParser:
         prog="sony-headphones",
         description=(
             "Control a Sony WH-1000XM5. "
-            "Codec is a PipeWire choice: `set codec LDAC` (also aptX HD, aptX, "
-            "AAC, LC3, SBC-XQ, SBC — only what the card offers right now). "
+            "Codec is a PipeWire choice: `set codec LDAC` (also AAC, LC3, "
+            "SBC-XQ, SBC — only what the card offers right now). "
             "Connection priority is `set connection-quality sound-quality|stable` "
             "or the alias `set priority sound-quality|connection`. A stable "
             "connection drops LDAC until the audio link renegotiates."

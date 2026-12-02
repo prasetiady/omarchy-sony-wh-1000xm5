@@ -59,7 +59,7 @@ command), `bin/sony-headphones` (accept and apply it), and the
 | `Panel.qml` | The bar widget: draws rows, turns clicks, keys, and IPC into requests. |
 | `WheelGuard.qml` | Sits over a slider so the scroll wheel scrolls the panel instead of moving the slider. |
 | `Service.qml` | Owns the helper conversation: spawns `watch`, folds JSON state, forwards widget settings. |
-| `Model.js` | Pure panel decisions: `rowsFor`, availability, presets, labels. Testable without QML. |
+| `Model.js` | Pure panel decisions: `rowsFor`, presets, labels, the battery and tooltip text. Testable without QML. |
 | `manifest.json` | Plugin metadata and the widget settings schema and defaults. |
 | `README.md` | Owner-facing overview, install, gestures, and settings tables. |
 | `Makefile` | The gate and dev helpers: `test`, `lint`, `qmltest`, `check`, `demo`, `verify`, `doctor`. |
@@ -213,11 +213,8 @@ Known device-side interactions on the WH-1000XM5:
 
 | Setting | Interaction | Source | Status |
 |---|---|---|---|
-| `dsee` | LDAC playback: the device mutes the DSEE effect; both settings stay on, so this is not a grey-out rule | [WH-1000XM5 help guide: DSEE Extreme](https://helpguide.sony.net/mdr/wh1000xm5/v1/en/contents/TP1000539063.html) | confirmed (device-side) |
+| `dsee` | LDAC playback: the device mutes the DSEE effect, and both settings stay on | [WH-1000XM5 help guide: DSEE Extreme](https://helpguide.sony.net/mdr/wh1000xm5/v1/en/contents/TP1000539063.html) | confirmed (device-side) |
 | `connection-quality` (LDAC) | multipoint: either/or on launch firmware until 2.0.2 | [Notebookcheck report on firmware 2.0.2](https://www.notebookcheck.net/Sony-WH-1000XM5-receives-Multipoint-LDAC-and-head-tracking-support-via-new-update.736850.0.html) | reported, not verified |
-
-No WH-1000XM5 row is blocked by another setting the helper publishes, so
-`Model.AVAILABILITY_RULES` is empty.
 
 ## Wire protocol
 
