@@ -163,7 +163,10 @@ test("present is false with no devices, and an empty pin falls through to the na
 test("the rows that depend on state follow it", function() {
   assert.ok(!Model.hasRow(Model.rowsFor(xm5({ speak_to_chat: false })), "stc-sensitivity"))
   assert.ok(!Model.hasRow(Model.rowsFor(xm5({ nc_mode: "noise-cancelling" })), "level"))
-  assert.ok(Model.hasRow(Model.rowsFor(xm5({ nc_mode: "off" })), "level"))
+  assert.ok(!Model.hasRow(Model.rowsFor(xm5({ nc_mode: "off" })), "level"))
+  assert.ok(!Model.hasRow(Model.rowsFor(xm5({ nc_mode: "off" })), "focus"))
+  assert.ok(Model.hasRow(Model.rowsFor(xm5({ nc_mode: "ambient-sound" })), "level"))
+  assert.ok(Model.hasRow(Model.rowsFor(xm5({ nc_mode: "ambient-sound" })), "focus"))
 })
 
 test("hasRow reads a row list", function() {

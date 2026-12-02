@@ -32,7 +32,7 @@ these sections:
 
 | Section | Settings |
 |---|---|
-| Noise control | Noise cancelling, ambient sound, or off. Ambient sound level from 0 to 20, and Focus on Voice |
+| Noise control | Noise cancelling, ambient sound, or off. In ambient sound mode, also the ambient sound level (0 to 20) and Focus on Voice |
 | Sound | Equalizer preset, Bluetooth connection priority (sound quality or stable connection), codec, and DSEE Extreme |
 | Speak-to-Chat | On or off, sensitivity, and how long to wait before playback resumes |
 | Headphones | Auto power off, pause when taken off, touch controls, voice guidance, and the control session |

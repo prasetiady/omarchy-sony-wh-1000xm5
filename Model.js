@@ -113,7 +113,9 @@ function rowsFor(state) {
   var features = state.features || []
   var mode = state.nc_mode || "off"
   var rows = ["mode"]
-  if (mode === "ambient-sound" || mode === "off") rows.push("level", "focus")
+  // The XM5 ignores the ambient level and Focus on Voice unless ambient sound
+  // is on (checked on firmware 2.5.1), so the rows show only in that mode.
+  if (mode === "ambient-sound") rows.push("level", "focus")
   if (supports(features, "equalizer")) rows.push("eq")
   if (supports(features, "dsee")) rows.push("dsee")
   if (supports(features, "connection-quality")) rows.push("connection-quality")
