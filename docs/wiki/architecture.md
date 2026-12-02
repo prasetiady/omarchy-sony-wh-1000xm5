@@ -312,13 +312,12 @@ are ordinary `Link`s with a `DemoTransport` and their identity already settled,
 so nothing in the framing path has a demo-shaped branch. `SONY_HEADPHONES_DEMO`
 selects one; `1` is the v1 stand-in and `v2`/`2` the v2 one.
 
-## The row model and the logging link
+## The row model and logging
 
-Logging is a link at the bottom of the panel: clicking it calls
-`Service.setLogging`, which sends a `logging <level>` call to the running
-daemon, and the daemon stamps the new level into the state it publishes. The
-level also boots from the widget's `logging` setting (`SONY_HEADPHONES_LOG`),
-so the two controls meet in the same state field.
+The daemon's log level boots from the widget's `logging` setting
+(`SONY_HEADPHONES_LOG`). `bin/sony-headphones logging <level>` changes the level
+of the running daemon, and the daemon stamps the new level into the state it
+publishes.
 
 The panel's rows also carry the write-then-verify contract. A setting the
 widget writes joins the helper's `pending` list for roughly two seconds until

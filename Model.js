@@ -11,13 +11,12 @@ var MODE_LABELS = {
   "off": "Off"
 }
 
-// Nerd Font glyphs (md-headphones, md-ear_hearing, md-headphones_off): solid
-// headphones while noise cancelling, an ear for ambient sound, and a struck
-// through pair when the processing is off or nothing is connected — those two
-// are told apart by colour and by the battery reading next to the icon.
+// Nerd Font glyph (md-headphones) for the bar and the panel hero.
 var ICON_HEADPHONES = "󰋋"
-var ICON_EAR = "󰟅"
-var ICON_OFF = "󰟎"
+
+// At or below this battery level, while not charging, the bar and the hero
+// turn the theme's urgent colour.
+var LOW_BATTERY = 20
 
 var EQ_PRESETS = [
   { value: "off", label: "Off" },
@@ -245,12 +244,6 @@ function modeLabel(mode) {
   return MODE_LABELS[mode] || "Unknown"
 }
 
-function modeIcon(mode, connected) {
-  if (!connected || mode === "off") return ICON_OFF
-  if (mode === "ambient-sound" || mode === "wind-noise-reduction") return ICON_EAR
-  return ICON_HEADPHONES
-}
-
 // The cycle the earcup button walks, so clicking the widget and tapping the
 // headphones land in the same place.
 function nextMode(mode) {
@@ -264,20 +257,8 @@ function clampLevel(level) {
 }
 
 // The helper's log file: nothing, only rejected commands, or everything it
-// does. The order is the cycle the panel's link walks.
+// does. The `logging` setting picks the level a fresh daemon starts with.
 var LOG_LEVELS = ["off", "errors", "all"]
-
-function nextLogging(current) {
-  var level = LOG_LEVELS.indexOf(current) === -1 ? "errors" : current
-  return LOG_LEVELS[(LOG_LEVELS.indexOf(level) + 1) % LOG_LEVELS.length]
-}
-
-function loggingLabel(current) {
-  var level = LOG_LEVELS.indexOf(current) === -1 ? "errors" : current
-  if (level === "off") return "no logging"
-  if (level === "all") return "all logging"
-  return "only error logging"
-}
 
 // Whether the daemon currently holds the headset's one control session. The
 // daemon stamps the live value on every state line; a missing key falls back to
@@ -310,9 +291,16 @@ function sessionLabel(state) {
   return SESSION_LABELS[session] || SESSION_LABELS.held
 }
 
-function batteryText(battery, charging) {
-  if (battery === null || battery === undefined) return ""
-  return battery + "%" + (charging ? " ⚡" : "")
+// The battery level as an integer, or -1 while it is unknown.
+function battery(state) {
+  if (!hasState(state)) return -1
+  var level = Number(state.battery)
+  return state.battery === null || state.battery === undefined || !isFinite(level) ? -1 : Math.round(level)
+}
+
+function isLow(state) {
+  var level = battery(state)
+  return level >= 0 && level <= LOW_BATTERY && !state.charging
 }
 
 function deviceLabel(state) {
@@ -320,27 +308,21 @@ function deviceLabel(state) {
   return state.name || state.address || "Sony headphones"
 }
 
-// One line under the device name: what it is doing right now.
-function heroMeta(state) {
-  if (!hasState(state)) return state && state.error ? "Disconnected" : "Not connected"
-  var parts = [modeLabel(state.nc_mode)]
-  if (state.nc_mode === "ambient-sound" && state.ambient_level !== null && state.ambient_level !== undefined)
-    parts[0] = "Ambient " + state.ambient_level + "/" + MAX_AMBIENT_LEVEL
-  var battery = batteryText(state.battery, state.charging)
-  if (battery !== "") parts.push(battery)
+// The caption under the device name in the panel hero.
+function stateText(state, starting) {
+  if (!hasState(state)) return starting ? "Looking for headphones" : "Not connected"
+  if (state.session === "released") return "Released to phone"
+  var parts = ["Connected"]
+  if (state.codec) parts.push(String(state.codec))
+  if (state.charging) parts.push("Charging")
   return parts.join(" · ")
 }
 
-function barText(state, showBattery, vertical) {
-  var icon = modeIcon(state ? state.nc_mode : null, hasState(state))
-  if (!showBattery || vertical || !hasState(state)) return icon
-  var battery = batteryText(state.battery, false)
-  return battery === "" ? icon : battery + " " + icon
-}
-
+// "WH-1000XM5 · 60%", the same shape as the other device tooltips in the bar.
 function tooltip(state) {
   if (!hasState(state)) return state && state.error ? state.error : "Sony headphones not connected"
-  return deviceLabel(state) + " — " + heroMeta(state)
+  var level = battery(state)
+  return deviceLabel(state) + (level >= 0 ? " · " + level + "%" : "")
 }
 
 function optionLabel(options, value) {

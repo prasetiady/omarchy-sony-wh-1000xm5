@@ -111,48 +111,19 @@ class PanelSourceMixin:
             self.source = handle.read()
 
 
-class TestPanelLoggingLink(PanelSourceMixin, unittest.TestCase):
-    """The logging link is the daemon's, so a dead connection must not hide it.
-
-    There is no QML engine here, so these read Panel.qml as text: enough to
-    keep the link out of the connected-only footer it used to share with the
-    codec and firmware caption.
-    """
-
-    def test_the_footer_is_not_gated_on_a_connection(self):
-        # The nearest enclosing RowLayout is the footer. Its own properties
-        # come before its first child, so a connected-only gate would sit
-        # between the two.
-        link = self.source.index("Model.loggingLabel(")
-        row = self.source.rindex("RowLayout {", 0, link)
-        first_child = self.source.index("Item {", row)
-        self.assertNotIn("visible: sony.connected", self.source[row:first_child],
-                         "the logging footer must stay reachable while disconnected")
-
-    def test_the_codec_caption_is_still_gated_on_displayed_state(self):
-        self.assertRegex(self.source, r"id:\s*caption[\s\S]{0,400}visible:\s*sony\.showing")
-
-    def test_the_panel_renders_and_cycles_the_logging_label(self):
-        self.assertRegex(self.source,
-                         r"Model\s*\.\s*loggingLabel\s*\(\s*sony\.state\.logging\s*\)")
-        self.assertRegex(self.source,
-                         r"sony\s*\.\s*setLogging\s*\(\s*Model\s*\.\s*nextLogging\s*\(\s*sony\.state\.logging\s*\)\s*\)")
-
-
 class TestPanelOpen(PanelSourceMixin, unittest.TestCase):
     """Opening the panel is not a resync point, so it must not spawn a helper.
 
     The watch subscription carries the current state on subscribe and every
-    change after it, so the open handler only resets the cursor, scrolls to the
-    top and focuses the key catcher. There is no QML engine here, so Panel.qml
+    change after it, so the open handler only scrolls to the top and focuses
+    the key catcher. There is no QML engine here, so Panel.qml
     is read as text and the handler body is pulled out, following PanelSourceMixin.
     """
 
     def setUp(self):
         super().setUp()
         # The slice runs from the handler's name to the next top-level block,
-        # so it spans just the onOpenedChanged body; the panel's other
-        # refresh() calls (middle-click and `r`) fall outside it.
+        # so it spans just the onOpenedChanged body.
         self.handler = self.source[
             self.source.index("onOpenedChanged"):self.source.index("IpcHandler {")
         ]
@@ -164,22 +135,11 @@ class TestPanelOpen(PanelSourceMixin, unittest.TestCase):
         self.assertNotRegex(self.handler, r"refresh\s*\(\s*\)",
                             "opening the panel must not spawn a helper")
 
-    def test_opening_the_panel_keeps_its_other_three_jobs(self):
-        self.assertRegex(self.handler, r"cursorActive\s*=\s*false")
-        self.assertRegex(self.handler, r"cursorIndex\s*=\s*0")
-        self.assertRegex(self.handler, r"panelFlick\s*\.\s*contentY\s*=\s*0")
+    def test_opening_the_panel_scrolls_to_the_top_and_focuses(self):
+        self.assertRegex(self.handler, r"flick\s*\.\s*contentY\s*=\s*0")
         self.assertRegex(self.handler,
                          r"Qt\s*\.\s*callLater\s*\(\s*function\s*\(\s*\)\s*\{\s*"
                          r"keyCatcher\s*\.\s*forceActiveFocus\s*\(\s*\)")
-
-    def test_middle_click_still_refreshes(self):
-        self.assertRegex(self.source,
-                         r"buttonCode\s*===\s*Qt\s*\.\s*MiddleButton\s*\)\s*"
-                         r"sony\s*\.\s*refresh\s*\(\s*\)")
-
-    def test_the_r_key_still_refreshes(self):
-        self.assertRegex(self.source,
-                         r'key\s*===\s*"r"\s*\)\s*sony\s*\.\s*refresh\s*\(\s*\)')
 
 
 class TestServiceLoggingWiring(unittest.TestCase):

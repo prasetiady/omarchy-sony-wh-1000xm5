@@ -20,21 +20,12 @@
     "allowMultiple": false,
     "defaultSection": "right",
     "defaults": {
-      "showBattery": "On",
       "address": "",
       "logging": "errors",
       "sessionPolicy": "hold",
       "idleSeconds": 30
     },
     "schema": [
-      {
-        "key": "showBattery",
-        "type": "enum",
-        "label": "Battery in the bar",
-        "options": ["On", "Off"],
-        "defaultValue": "On",
-        "description": "Show the battery percentage next to the headphones icon."
-      },
       {
         "key": "address",
         "type": "string",
@@ -46,7 +37,11 @@
         "key": "logging",
         "type": "enum",
         "label": "Logging",
-        "options": ["errors", "all", "off"],
+        "options": [
+          "errors",
+          "all",
+          "off"
+        ],
         "defaultValue": "errors",
         "description": "How much the helper writes to its log file (errors only, everything, or nothing). The link at the bottom of the panel cycles the running daemon; this is the level a fresh daemon starts with."
       },
@@ -54,7 +49,10 @@
         "key": "sessionPolicy",
         "type": "enum",
         "label": "Control session",
-        "options": ["hold", "on-demand"],
+        "options": [
+          "hold",
+          "on-demand"
+        ],
         "defaultValue": "hold",
         "description": "A Sony headset allows one control session at a time. Hold keeps it, so the widget always has live settings. On-demand releases it after the idle delay, letting a phone take over; any command reclaims it."
       },

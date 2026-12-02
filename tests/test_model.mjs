@@ -17,7 +17,7 @@ const source = readFileSync(join(here, "..", "Model.js"), "utf8")
 
 const names = [
   "MAX_AMBIENT_LEVEL", "LOG_LEVELS", "rowsFor", "hasRow", "supports",
-  "eqPresets", "codecOptions", "autoPowerOffOptions", "nextLogging", "loggingLabel",
+  "eqPresets", "codecOptions", "autoPowerOffOptions", "battery", "isLow", "stateText", "tooltip",
   "nextMode", "clampLevel", "deviceOptions", "playbackSource", "sessionLabel",
   "present", "hasState", "SESSION_IDLE_MIN", "SESSION_IDLE_MAX",
   "SESSION_IDLE_DEFAULT", "clampSessionIdle", "settingKeyForRow", "isPending",
@@ -355,21 +355,32 @@ test("supports reads the feature list", function() {
   assert.equal(Model.supports(undefined, "dsee"), false)
 })
 
-test("logging cycles errors -> all -> off -> errors", function() {
-  assert.deepEqual(Model.LOG_LEVELS, ["off", "errors", "all"])
-  assert.equal(Model.nextLogging("errors"), "all")
-  assert.equal(Model.nextLogging("all"), "off")
-  assert.equal(Model.nextLogging("off"), "errors")
-  assert.equal(Model.nextLogging(undefined), "all")
-  assert.equal(Model.nextLogging("nonsense"), "all")
+test("battery reads the level, or -1 while it is unknown", function() {
+  assert.equal(Model.battery(xm5({ battery: 60 })), 60)
+  assert.equal(Model.battery(xm5({ battery: null })), -1)
+  assert.equal(Model.battery(xm5({ connected: false, battery: 60 })), -1)
+  assert.equal(Model.battery(null), -1)
 })
 
-test("loggingLabel names every level", function() {
-  assert.equal(Model.loggingLabel("errors"), "only error logging")
-  assert.equal(Model.loggingLabel("all"), "all logging")
-  assert.equal(Model.loggingLabel("off"), "no logging")
-  assert.equal(Model.loggingLabel(undefined), "only error logging")
-  assert.equal(Model.loggingLabel("nonsense"), "only error logging")
+test("isLow is at or below the threshold and not charging", function() {
+  assert.ok(Model.isLow(xm5({ battery: 20 })))
+  assert.ok(!Model.isLow(xm5({ battery: 21 })))
+  assert.ok(!Model.isLow(xm5({ battery: 10, charging: true })))
+  assert.ok(!Model.isLow(xm5({ battery: null })))
+})
+
+test("stateText names the link, the codec and charging", function() {
+  assert.equal(Model.stateText(xm5({ codec: "LDAC" }), false), "Connected · LDAC")
+  assert.equal(Model.stateText(xm5({ codec: null, charging: true }), false), "Connected · Charging")
+  assert.equal(Model.stateText(xm5({ session: "released" }), false), "Released to phone")
+  assert.equal(Model.stateText({ connected: false }, true), "Looking for headphones")
+  assert.equal(Model.stateText({ connected: false }, false), "Not connected")
+})
+
+test("tooltip is the name and the battery", function() {
+  assert.equal(Model.tooltip(xm5({ name: "WH-1000XM5", battery: 60 })), "WH-1000XM5 · 60%")
+  assert.equal(Model.tooltip(xm5({ name: "WH-1000XM5", battery: null })), "WH-1000XM5")
+  assert.equal(Model.tooltip({ connected: false }), "Sony headphones not connected")
 })
 
 test("sessionLabel names the control-session state", function() {

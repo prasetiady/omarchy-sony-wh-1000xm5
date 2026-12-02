@@ -20,12 +20,9 @@ LinkBuds and CH720N.
 
 *The widget in the bar, on the same machine as the panels above.*
 
-```
-Left click    open the panel
-Right click   cycle noise cancelling → ambient sound → off
-Scroll        ambient sound level
-Middle click  refresh
-```
+The bar shows a headphones icon, dimmed while no headphones are connected.
+Hover over it to see the name and battery level, for example
+`WH-1000XM5 · 60%`. Click it to open the panel.
 
 [Wiki index](docs/wiki/index.md) · [Usage](docs/wiki/usage.md) · [Architecture](docs/wiki/architecture.md) · [Agent docs](docs/agents.md)
 
@@ -117,12 +114,6 @@ first.
 The complete control set, and the exact CLI and socket form of every command, is
 in the [usage wiki](docs/wiki/usage.md).
 
-## Keyboard
-
-Inside the panel: `j`/`k` or the arrow keys move, `h`/`l` adjust the row under
-the cursor, `Enter` toggles, `Esc` closes. Shortcuts: `n` cycles the mode, `d`
-toggles DSEE, `s` toggles Speak-to-Chat, `r` refreshes.
-
 ## A keybinding
 
 The widget exposes IPC, so noise cancelling can hang off a key. In
@@ -143,7 +134,6 @@ Configured from the shell's widget settings, or directly on the entry in
 
 | Key | Default | Meaning |
 |---|---|---|
-| `showBattery` | `On` | Show the battery percentage next to the icon |
 | `address` | — | Pin a MAC address when several Sony devices are connected |
 | `logging` | `errors` | Starting log level for the helper: `errors`, `all` or `off` |
 | `sessionPolicy` | `hold` | `hold` keeps the one control session; `on-demand` releases it after the idle delay so a phone can take over |

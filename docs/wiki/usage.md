@@ -62,22 +62,15 @@ shell; it holds no state of its own.
 
 ### The bar icon
 
-The widget sits in the bar with the battery reading beside it. The icon follows
-the mode: headphones while noise cancelling, an ear in ambient sound, struck
-through when the headphones are off or away.
-
-| Gesture | What it does |
-|---|---|
-| Left click | Open the panel |
-| Right click | Cycle noise cancelling → ambient sound → off |
-| Scroll | Ambient sound level |
-| Middle click | Refresh |
+The widget sits in the bar as a headphones icon, dimmed while no headphones are
+connected and in the urgent colour when the battery is at 20% or below. Hover
+over it to see the name and battery level. Click it to open the panel.
 
 ### The panel
 
-Inside the panel: `j`/`k` or the arrow keys move, `h`/`l` adjust the row under
-the cursor, `Enter` toggles, `Esc` closes. Shortcuts: `n` cycles the mode, `d`
-toggles DSEE, `s` toggles Speak-to-Chat, `r` refreshes.
+The panel starts with the device name, its state, and the battery level, then
+groups the settings into sections: noise control, sound, Speak-to-Chat,
+headphones, and multipoint. `Esc` closes it.
 
 A row the headphones do not support is not drawn at all. A row that exists but
 is blocked right now is drawn greyed, with the reason in a tooltip, and clicking
@@ -103,7 +96,6 @@ in `~/.config/omarchy/shell.json`:
 
 | Key | Default | Meaning |
 |---|---|---|
-| `showBattery` | `On` | Show the battery percentage next to the icon |
 | `address` | — | Pin a MAC address when several Sony devices are connected |
 | `logging` | `errors` | Starting log level for the helper: `errors`, `all` or `off` |
 | `sessionPolicy` | `hold` | `hold` keeps the one control session; `on-demand` releases it after the idle delay so a phone can take over |
@@ -254,7 +246,7 @@ human-readable `status` table does not show refusal reasons.
 
 ### Nothing is updating
 
-Try the panel's refresh (`r`, or middle-click the bar icon), then
+Run `bin/sony-headphones refresh`, then
 `bin/sony-headphones probe` for a connection diagnosis. The headphones drop the
 control session on their own after a while and announce nothing, so a command
 that arrives on a dead link reconnects and runs rather than failing in your
@@ -272,9 +264,8 @@ and [../adr/0008-session-policy-and-manual-release.md](../adr/0008-session-polic
 
 ### Logs
 
-The panel has a logging link at its bottom; clicking it cycles the running
-daemon through `errors` → `all` → `off`. The same is available from the command
-line:
+The `logging` setting picks the level a new daemon starts with. To change the
+level of the running daemon, use the command line:
 
 ```bash
 bin/sony-headphones logging          # show the current level
