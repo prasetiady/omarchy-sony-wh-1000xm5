@@ -13,8 +13,8 @@ import "Model.js" as Model
 // headset's one control session.
 Panel {
   id: root
-  moduleName: "omarchy-sony-wh-1000xm5"
-  ipcTarget: "omarchy-sony-wh-1000xm5"
+  moduleName: "prasetiady.omarchy-sony-wh-1000xm5"
+  ipcTarget: "prasetiady.omarchy-sony-wh-1000xm5"
   manageIpc: false
 
   // Third-party plugins cannot lean on OMARCHY_PATH, which points at the

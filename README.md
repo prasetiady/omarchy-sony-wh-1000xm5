@@ -27,12 +27,12 @@ You need Omarchy 4.0 or later, `python3`, and `bluez-utils`. A standard Omarchy 
 
 ```bash
 omarchy plugin add https://github.com/prasetiady/omarchy-sony-wh-1000xm5 --enable
-omarchy bar move omarchy-sony-wh-1000xm5 --section right --index 0   # optional
+omarchy bar move prasetiady.omarchy-sony-wh-1000xm5 --section right --index 0   # optional
 ```
 
-The plugin ID is `omarchy-sony-wh-1000xm5`. Do not install it together with the original plugin (`gabamnml.sony-headphones`), because both control the same headphones.
+The plugin ID is `prasetiady.omarchy-sony-wh-1000xm5`. Do not install it together with the original plugin (`gabamnml.sony-headphones`), because both control the same headphones.
 
-To uninstall, run `omarchy plugin remove omarchy-sony-wh-1000xm5`. To also delete the saved RFCOMM channel and the log, run `rm -rf ~/.cache/omarchy-sony-headphones`. Removing the plugin does not change any setting on the headphones.
+To uninstall, run `omarchy plugin remove prasetiady.omarchy-sony-wh-1000xm5`. To also delete the saved RFCOMM channel and the log, run `rm -rf ~/.cache/omarchy-sony-headphones`. Removing the plugin does not change any setting on the headphones.
 
 ## Settings
 
@@ -52,7 +52,7 @@ The headphones accept one control connection at a time. While the widget holds i
 To cycle noise cancelling, ambient sound, and off with a key, add this line to `~/.config/hypr/bindings.lua`:
 
 ```lua
-o.bind("SUPER", "N", "Cycle noise cancelling", "omarchy-shell omarchy-sony-wh-1000xm5 cycle")
+o.bind("SUPER", "N", "Cycle noise cancelling", "omarchy-shell prasetiady.omarchy-sony-wh-1000xm5 cycle")
 ```
 
 The widget also takes `open`, `close`, `toggle`, `mode <name>`, `ambient <0-20>`, `release`, `reclaim`, and `status`.

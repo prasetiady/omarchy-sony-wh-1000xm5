@@ -38,13 +38,13 @@ omarchy plugin add https://github.com/prasetiady/omarchy-sony-wh-1000xm5 --enabl
 To place it somewhere specific in the bar:
 
 ```bash
-omarchy bar move omarchy-sony-wh-1000xm5 --section right --index 0
+omarchy bar move prasetiady.omarchy-sony-wh-1000xm5 --section right --index 0
 ```
 
 ## Uninstall
 
 ```bash
-omarchy plugin remove omarchy-sony-wh-1000xm5
+omarchy plugin remove prasetiady.omarchy-sony-wh-1000xm5
 ```
 
 That takes the widget off the bar and deletes the plugin directory. One thing
@@ -84,7 +84,7 @@ The widget exposes IPC, so noise cancelling can hang off a key. In
 
 ```lua
 o.bind("SUPER", "N", "Cycle noise cancelling",
-  "omarchy-shell omarchy-sony-wh-1000xm5 cycle")
+  "omarchy-shell prasetiady.omarchy-sony-wh-1000xm5 cycle")
 ```
 
 Also available: `open` (alias `show`), `close` (alias `hide`), `toggle`,
