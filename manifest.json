@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "id": "gabamnml.sony-headphones",
+  "id": "prasetiady.omarchy-sony-wh-1000xm5",
   "name": "Sony Headphones",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "author": "prasetiady (fork of Gabriel Aramburu's omarchy-sony-headphones)",
   "license": "AGPL-3.0-or-later",
   "homepage": "https://github.com/prasetiady/omarchy-sony-wh-1000xm5",
