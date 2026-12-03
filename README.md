@@ -107,7 +107,7 @@ SONY_HEADPHONES_TRACE=/tmp/sony.trace bin/sony-headphones probe   # log every fr
 make verify MAC=AA:BB:CC:DD:EE:FF                # check the headphones keep each setting
 ```
 
-`make lint` needs `ruff`, and `make doctor` lists the optional tools you have. Stop the widget before you trace, because only one helper can hold the control channel. `make verify` needs the widget running. For each control, it writes a new value, reconnects, reads the value back, and restores the original. The shell reloads QML on save. After you change `Model.js`, run `omarchy restart shell`. The [agent docs](docs/agents.md) describe the repository layout.
+`make lint` needs `ruff`, and `make doctor` lists the optional tools you have. Stop the widget before you trace, because only one helper can hold the control channel. `make verify` needs the widget running. For each control, it writes a new value, reconnects, reads the value back, and restores the original. The shell reads the plugin's QML and JavaScript once, when it starts, so after you change `Panel.qml`, `Service.qml`, `WheelGuard.qml`, or `Model.js`, run `omarchy restart shell`. To run `make check` before each commit, run `make install-hooks`. The [agent docs](docs/agents.md) describe the repository layout.
 
 ## Credits
 
