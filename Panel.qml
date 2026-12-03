@@ -42,10 +42,10 @@ Panel {
   // What this model honours, as reported by the helper. Rows for anything else
   // are not drawn: a control that silently does nothing is worse than one that
   // is not offered.
-  readonly property var features: sony.state.features || []
-  readonly property var rows: Model.rowsFor(sony.state)
-  readonly property int battery: Model.battery(sony.state)
-  readonly property bool lowBattery: Model.isLow(sony.state)
+  readonly property var features: root.sony.state.features || []
+  readonly property var rows: Model.rowsFor(root.sony.state)
+  readonly property int battery: Model.battery(root.sony.state)
+  readonly property bool lowBattery: Model.isLow(root.sony.state)
 
   function supports(feature) { return Model.supports(root.features, feature) }
   function hasRow(key) { return Model.hasRow(root.rows, key) }
@@ -56,7 +56,7 @@ Panel {
   // bar hands the widget its `bar` after creating it, so this is null until
   // then. It stays null on a bar that offers no service lookup, and it turns
   // null when a reload or a disable takes the Service away.
-  readonly property QtObject sharedService: root.bar && root.bar.shell
+  readonly property Service sharedService: root.bar && root.bar.shell
     && typeof root.bar.shell.serviceFor === "function"
     ? root.bar.shell.serviceFor(root.moduleName) : null
 
@@ -77,7 +77,7 @@ Panel {
   // The shared Service this widget is attached to. Attachment follows
   // `sharedService`: the widget detaches from the old one and attaches to the
   // new one whenever it changes.
-  property QtObject attachedService: null
+  property Service attachedService: null
 
   function attachService() {
     if (root.attachedService === root.sharedService) return
@@ -93,17 +93,17 @@ Panel {
   Component.onDestruction: if (root.attachedService) root.attachedService.detach(root)
 
   function activateRow(key) {
-    if (key === "focus") sony.toggle("focus-on-voice", "focus_on_voice")
-    else if (key === "dsee") sony.toggle("dsee", "dsee")
-    else if (key === "stc") sony.toggle("speak-to-chat", "speak_to_chat")
-    else if (key === "pause") sony.toggle("pause-when-taken-off", "pause_when_taken_off")
-    else if (key === "touch") sony.toggle("touch-sensor", "touch_sensor")
-    else if (key === "voice") sony.toggle("voice-notifications", "voice_notifications")
+    if (key === "focus") root.sony.toggle("focus-on-voice", "focus_on_voice")
+    else if (key === "dsee") root.sony.toggle("dsee", "dsee")
+    else if (key === "stc") root.sony.toggle("speak-to-chat", "speak_to_chat")
+    else if (key === "pause") root.sony.toggle("pause-when-taken-off", "pause_when_taken_off")
+    else if (key === "touch") root.sony.toggle("touch-sensor", "touch_sensor")
+    else if (key === "voice") root.sony.toggle("voice-notifications", "voice_notifications")
     // Releasing hands the one control session to a phone; reclaiming takes it
     // back. A connecting session is mid-hand-off, so activation is a no-op.
     else if (key === "session") {
-      if (sony.session === "released") sony.reclaim()
-      else if (sony.session === "held") sony.release()
+      if (root.sony.session === "released") root.sony.reclaim()
+      else if (root.sony.session === "held") root.sony.release()
     }
   }
 
@@ -130,9 +130,9 @@ Panel {
     anchors.fill: parent
     bar: root.bar
     text: Model.ICON_HEADPHONES
-    tooltipText: Model.tooltip(sony.state)
+    tooltipText: Model.tooltip(root.sony.state)
     active: root.lowBattery
-    foreground: sony.showing ? root.barForeground : Qt.darker(root.barForeground, 1.6)
+    foreground: root.sony.showing ? root.barForeground : Qt.darker(root.barForeground, 1.6)
     onPressed: function(b) { root.toggle() }
   }
 
@@ -177,7 +177,7 @@ Panel {
               textFormat: Text.PlainText
               text: Model.ICON_HEADPHONES
               color: root.lowBattery ? Color.urgent : root.foreground
-              opacity: sony.showing ? 1 : 0.5
+              opacity: root.sony.showing ? 1 : 0.5
               font.family: root.fontFamily
               font.pixelSize: Style.font.display
               anchors.left: parent.left
@@ -196,7 +196,7 @@ Panel {
 
               Text {
                 textFormat: Text.PlainText
-                text: Model.deviceLabel(sony.state)
+                text: Model.deviceLabel(root.sony.state)
                 color: root.foreground
                 font.family: root.fontFamily
                 font.pixelSize: Style.font.title
@@ -207,7 +207,7 @@ Panel {
 
               Text {
                 textFormat: Text.PlainText
-                text: Model.stateText(sony.state, sony.starting).toUpperCase()
+                text: Model.stateText(root.sony.state, root.sony.starting).toUpperCase()
                 color: Qt.darker(root.foreground, 1.4)
                 font.family: root.fontFamily
                 font.pixelSize: Style.font.caption
@@ -259,19 +259,19 @@ Panel {
           // Why nothing is connected, or a write the headphones refused.
           Caption {
             visible: text !== ""
-            text: !sony.showing
-              ? (sony.lastError !== "" && !sony.starting ? sony.lastError : "Connect your Sony headphones over Bluetooth to control them here.")
-              : [sony.lastError, Model.refusedSummary(sony.state)].filter(function(part) { return part !== "" }).join("\n")
-            color: sony.showing ? Color.urgent : root.foreground
+            text: !root.sony.showing
+              ? (root.sony.lastError !== "" && !root.sony.starting ? root.sony.lastError : "Connect your Sony headphones over Bluetooth to control them here.")
+              : [root.sony.lastError, Model.refusedSummary(root.sony.state)].filter(function(part) { return part !== "" }).join("\n")
+            color: root.sony.showing ? Color.urgent : root.foreground
           }
 
           // ---------- Noise control ----------
-          PanelSeparator { foreground: root.foreground; visible: sony.showing }
+          PanelSeparator { foreground: root.foreground; visible: root.sony.showing }
 
           Column {
             width: parent.width
             spacing: Style.space(8)
-            visible: sony.showing
+            visible: root.sony.showing
 
             Item {
               width: parent.width
@@ -289,7 +289,7 @@ Panel {
                 anchors.right: parent.right
                 anchors.verticalCenter: noiseHeader.verticalCenter
                 textFormat: Text.PlainText
-                text: Model.modeLabel(sony.mode)
+                text: Model.modeLabel(root.sony.mode)
                 color: root.foreground
                 font.family: root.fontFamily
                 font.pixelSize: Style.font.bodySmall
@@ -299,12 +299,12 @@ Panel {
             ButtonGroup {
               width: parent.width
               options: root.modeOptions()
-              value: sony.mode
+              value: root.sony.mode
               foreground: root.foreground
               background: root.bar ? root.bar.background : Color.background
               fontFamily: root.fontFamily
               focusable: false
-              onChanged: function(value) { sony.setMode(value) }
+              onChanged: function(value) { root.sony.setMode(value) }
             }
 
             Column {
@@ -329,7 +329,7 @@ Panel {
                 Text {
                   anchors.right: parent.right
                   textFormat: Text.PlainText
-                  text: (levelSlider.dragging ? Math.round(levelSlider.liveValue) : sony.ambientLevel) + "/" + Model.MAX_AMBIENT_LEVEL
+                  text: (levelSlider.dragging ? Math.round(levelSlider.liveValue) : root.sony.ambientLevel) + "/" + Model.MAX_AMBIENT_LEVEL
                   color: root.foreground
                   font.family: root.fontFamily
                   font.pixelSize: Style.font.bodySmall
@@ -344,8 +344,8 @@ Panel {
                 maximum: Model.MAX_AMBIENT_LEVEL
                 step: 1
                 integer: true
-                value: sony.ambientLevel
-                onMoved: function(v) { sony.setAmbientLevel(v) }
+                value: root.sony.ambientLevel
+                onMoved: function(v) { root.sony.setAmbientLevel(v) }
 
                 WheelGuard { flickable: flick }
               }
@@ -355,7 +355,7 @@ Panel {
               rowKey: "focus"
               label: "Focus on Voice"
               description: "Lets voices through and filters the rest of the ambient sound."
-              checked: sony.focusOnVoice
+              checked: root.sony.focusOnVoice
             }
           }
 
@@ -366,7 +366,7 @@ Panel {
             id: soundSection
             width: parent.width
             spacing: Style.space(8)
-            visible: sony.showing && (root.hasRow("eq") || root.hasRow("dsee")
+            visible: root.sony.showing && (root.hasRow("eq") || root.hasRow("dsee")
               || root.hasRow("connection-quality") || root.hasRow("codec"))
 
             PanelSectionHeader {
@@ -380,31 +380,31 @@ Panel {
               rowKey: "eq"
               label: "Equalizer"
               options: Model.EQ_PRESETS
-              current: String(sony.state.eq_preset || "off")
-              onPicked: function(v) { sony.choose("eq", "eq_preset", v) }
+              current: String(root.sony.state.eq_preset || "off")
+              onPicked: function(v) { root.sony.choose("eq", "eq_preset", v) }
             }
 
             SettingDropdown {
               rowKey: "connection-quality"
               label: "Bluetooth connection"
               options: Model.CONNECTION_QUALITY
-              current: String(sony.state.connection_quality || "sound-quality")
-              onPicked: function(v) { sony.choose("connection-quality", "connection_quality", v) }
+              current: String(root.sony.state.connection_quality || "sound-quality")
+              onPicked: function(v) { root.sony.choose("connection-quality", "connection_quality", v) }
             }
 
             SettingDropdown {
               rowKey: "codec"
               label: "Codec"
-              options: Model.codecOptions(sony.state.codecs)
-              current: String(sony.state.a2dp_codec || "")
-              onPicked: function(v) { sony.choose("codec", "a2dp_codec", v) }
+              options: Model.codecOptions(root.sony.state.codecs)
+              current: String(root.sony.state.a2dp_codec || "")
+              onPicked: function(v) { root.sony.choose("codec", "a2dp_codec", v) }
             }
 
             SettingToggle {
               rowKey: "dsee"
               label: "DSEE Extreme"
               description: "Upscales compressed audio."
-              checked: !!sony.state.dsee
+              checked: !!root.sony.state.dsee
             }
           }
 
@@ -415,7 +415,7 @@ Panel {
             id: chatSection
             width: parent.width
             spacing: Style.space(8)
-            visible: sony.showing && root.hasRow("stc")
+            visible: root.sony.showing && root.hasRow("stc")
 
             PanelSectionHeader {
               textFormat: Text.PlainText
@@ -428,33 +428,33 @@ Panel {
               rowKey: "stc"
               label: "Speak-to-Chat"
               description: "Pauses playback when you start to talk."
-              checked: !!sony.state.speak_to_chat
+              checked: !!root.sony.state.speak_to_chat
             }
 
             SettingDropdown {
               rowKey: "stc-sensitivity"
               label: "Sensitivity"
               options: Model.STC_SENSITIVITY
-              current: String(sony.state.stc_sensitivity || "auto")
-              onPicked: function(v) { sony.choose("stc-sensitivity", "stc_sensitivity", v) }
+              current: String(root.sony.state.stc_sensitivity || "auto")
+              onPicked: function(v) { root.sony.choose("stc-sensitivity", "stc_sensitivity", v) }
             }
 
             SettingDropdown {
               rowKey: "stc-timeout"
               label: "Resume after"
               options: Model.STC_TIMEOUT
-              current: String(sony.state.stc_timeout || "standard")
-              onPicked: function(v) { sony.choose("stc-timeout", "stc_timeout", v) }
+              current: String(root.sony.state.stc_timeout || "standard")
+              onPicked: function(v) { root.sony.choose("stc-timeout", "stc_timeout", v) }
             }
           }
 
           // ---------- Headphones ----------
-          PanelSeparator { foreground: root.foreground; visible: sony.showing }
+          PanelSeparator { foreground: root.foreground; visible: root.sony.showing }
 
           Column {
             width: parent.width
             spacing: Style.space(8)
-            visible: sony.showing
+            visible: root.sony.showing
 
             PanelSectionHeader {
               textFormat: Text.PlainText
@@ -467,46 +467,46 @@ Panel {
               rowKey: "apo"
               label: "Auto power off"
               options: Model.AUTO_POWER_OFF
-              current: String(sony.state.auto_power_off || "off")
-              onPicked: function(v) { sony.choose("auto-power-off", "auto_power_off", v) }
+              current: String(root.sony.state.auto_power_off || "off")
+              onPicked: function(v) { root.sony.choose("auto-power-off", "auto_power_off", v) }
             }
 
             SettingToggle {
               rowKey: "pause"
               label: "Pause when taken off"
               description: "Stops playback when the headphones leave your head."
-              checked: !!sony.state.pause_when_taken_off
+              checked: !!root.sony.state.pause_when_taken_off
             }
 
             SettingToggle {
               rowKey: "touch"
               label: "Touch controls"
               description: "The earcup touch panel for play, volume, and calls."
-              checked: !!sony.state.touch_sensor
+              checked: !!root.sony.state.touch_sensor
             }
 
             SettingToggle {
               rowKey: "voice"
               label: "Voice guidance"
               description: "Spoken status announcements from the headphones."
-              checked: !!sony.state.voice_notifications
+              checked: !!root.sony.state.voice_notifications
             }
 
             // The one control session a Sony headset allows: held by this
             // widget, or handed to a phone until it is reclaimed.
             SettingToggle {
               rowKey: "session"
-              label: Model.sessionLabel(sony.state)
-              description: sony.session === "released"
+              label: Model.sessionLabel(root.sony.state)
+              description: root.sony.session === "released"
                 ? "Released to a phone. Turn on to take the controls back."
                 : "Held by this computer. Turn off to let the Sony app on a phone connect."
-              checked: sony.session === "held"
+              checked: root.sony.session === "held"
             }
           }
 
           Caption {
-            visible: sony.showing && !!sony.state.firmware
-            text: "Firmware " + sony.state.firmware
+            visible: root.sony.showing && !!root.sony.state.firmware
+            text: "Firmware " + root.sony.state.firmware
           }
         }
       }
@@ -543,10 +543,10 @@ Panel {
     Toggle {
       id: toggle
       width: parent.width
-      label: toggleRow.label + (Model.isPending(sony.state, toggleRow.rowKey) ? " …" : "")
+      label: toggleRow.label + (Model.isPending(root.sony.state, toggleRow.rowKey) ? " …" : "")
       description: toggleRow.description
       checked: toggleRow.checked
-      foreground: Model.refusedReason(sony.state, toggleRow.rowKey) !== "" ? Color.urgent : root.foreground
+      foreground: Model.refusedReason(root.sony.state, toggleRow.rowKey) !== "" ? Color.urgent : root.foreground
       fontFamily: root.fontFamily
       onClicked: root.activateRow(toggleRow.rowKey)
     }
@@ -569,10 +569,10 @@ Panel {
     Dropdown {
       id: dropdown
       width: parent.width
-      label: dropdownRow.label + (Model.isPending(sony.state, dropdownRow.rowKey) ? " …" : "")
+      label: dropdownRow.label + (Model.isPending(root.sony.state, dropdownRow.rowKey) ? " …" : "")
       options: dropdownRow.options
       value: dropdownRow.current
-      foreground: Model.refusedReason(sony.state, dropdownRow.rowKey) !== "" ? Color.urgent : root.foreground
+      foreground: Model.refusedReason(root.sony.state, dropdownRow.rowKey) !== "" ? Color.urgent : root.foreground
       fontFamily: root.fontFamily
       onChanged: function(v) {
         if (v !== dropdownRow.current) dropdownRow.picked(v)

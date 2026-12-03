@@ -302,15 +302,15 @@ class TestSessionWiring(PanelSourceMixin, unittest.TestCase):
             self, self.service, "id: sessionProcess", "id: refreshProcess")
 
     def test_the_panel_row_labels_the_session_and_flips_it(self):
-        self.assertRegex(self.source, r"Model\s*\.\s*sessionLabel\s*\(\s*sony\s*\.\s*state\s*\)")
-        self.assertRegex(self.source, r"sony\s*\.\s*release\s*\(\s*\)")
-        self.assertRegex(self.source, r"sony\s*\.\s*reclaim\s*\(\s*\)")
+        self.assertRegex(self.source, r"Model\s*\.\s*sessionLabel\s*\(\s*(?:root\s*\.\s*)?sony\s*\.\s*state\s*\)")
+        self.assertRegex(self.source, r"(?:root\s*\.\s*)?sony\s*\.\s*release\s*\(\s*\)")
+        self.assertRegex(self.source, r"(?:root\s*\.\s*)?sony\s*\.\s*reclaim\s*\(\s*\)")
 
     def test_activating_a_connecting_session_is_a_no_op(self):
         # A held session releases and a released one reclaims; a connecting
         # session is mid-hand-off, so it must not release.
         self.assertRegex(self.source,
-                         r'sony\s*\.\s*session\s*===\s*"held"\s*\)\s*sony\s*\.\s*release\s*\(\s*\)')
+                         r'(?:root\s*\.\s*)?sony\s*\.\s*session\s*===\s*"held"\s*\)\s*(?:root\s*\.\s*)?sony\s*\.\s*release\s*\(\s*\)')
 
     def test_ipc_exposes_release_and_reclaim(self):
         self.assertRegex(self.service, r"function\s+release\s*\(\s*\)\s*:\s*string")
@@ -348,13 +348,13 @@ class TestWriteThenVerifyWiring(PanelSourceMixin, unittest.TestCase):
 
     def test_the_panel_draws_a_refusal_line(self):
         self.assertRegex(self.source,
-                         r"Model\s*\.\s*refusedSummary\s*\(\s*sony\s*\.\s*state\s*\)")
+                         r"Model\s*\.\s*refusedSummary\s*\(\s*(?:root\s*\.\s*)?sony\s*\.\s*state\s*\)")
 
     def test_the_rows_mark_pending_and_refused(self):
         self.assertRegex(self.source,
-                         r"Model\s*\.\s*isPending\s*\(\s*sony\s*\.\s*state\s*,")
+                         r"Model\s*\.\s*isPending\s*\(\s*(?:root\s*\.\s*)?sony\s*\.\s*state\s*,")
         self.assertRegex(self.source,
-                         r"Model\s*\.\s*refusedReason\s*\(\s*sony\s*\.\s*state\s*,")
+                         r"Model\s*\.\s*refusedReason\s*\(\s*(?:root\s*\.\s*)?sony\s*\.\s*state\s*,")
 
     def test_the_service_marks_the_written_key_pending(self):
         self.assertRegex(self.service, r"function\s+pendingPatch\s*\(\s*key\s*\)")
