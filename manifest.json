@@ -2,15 +2,17 @@
   "schemaVersion": 1,
   "id": "gabamnml.sony-headphones",
   "name": "Sony Headphones",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "author": "prasetiady (fork of Gabriel Aramburu's omarchy-sony-headphones)",
   "license": "AGPL-3.0-or-later",
   "homepage": "https://github.com/prasetiady/omarchy-sony-wh-1000xm5",
   "description": "Control the Sony WH-1000XM5 from the bar: noise cancelling, ambient sound, equalizer, DSEE Extreme, Bluetooth connection quality, codec, Speak-to-Chat, voice guidance, touch controls, battery and more.",
   "kinds": [
+    "service",
     "bar-widget"
   ],
   "entryPoints": {
+    "service": "Service.qml",
     "barWidget": "Panel.qml"
   },
   "barWidget": {

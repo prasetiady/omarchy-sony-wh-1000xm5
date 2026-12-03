@@ -51,14 +51,58 @@ Panel {
   function supports(feature) { return Model.supports(root.features, feature) }
   function hasRow(key) { return Model.hasRow(root.rows, key) }
 
-  Service {
-    id: sony
-    helperPath: root.helperPath
-    address: root.pinnedAddress
-    logging: root.loggingSetting
-    sessionPolicy: root.sessionPolicy
+  // The plugin's one Service, which the shell builds from the manifest's
+  // service entry point. Each monitor's bar builds its own copy of this widget,
+  // and all of them attach to the same Service, so the helper runs once.
+  readonly property var sharedService: root.bar && root.bar.shell
+    && typeof root.bar.shell.serviceFor === "function"
+    ? root.bar.shell.serviceFor(root.moduleName) : null
+
+  // The shell builds services before widgets, so a widget that finds none when
+  // it completes is on a bar that offers no service lookup (a replacement bar)
+  // and falls back to `localSony`. A shared Service that goes away later is a
+  // reload or a disable tearing the widget down, so that never falls back:
+  // falling back there would start a helper for a widget about to be destroyed.
+  property bool useLocal: false
+  readonly property var serviceTarget: root.sharedService ? root.sharedService : (root.useLocal ? localSony : null)
+  // Never null, so bindings can read it while the target is still unknown;
+  // an unattached Service runs no helper and reports a disconnected state.
+  readonly property var sony: root.serviceTarget || localSony
+
+  readonly property var serviceConfig: ({
+    helperPath: root.helperPath,
+    address: root.pinnedAddress,
+    logging: root.loggingSetting,
+    sessionPolicy: root.sessionPolicy,
     idleSeconds: root.idleSeconds
+  })
+
+  property var attachedService: null
+
+  function attachService() {
+    var target = root.serviceTarget
+    if (root.attachedService === target) return
+    // A destroyed Service no longer exposes detach, and has no helper to stop.
+    if (root.attachedService && typeof root.attachedService.detach === "function")
+      root.attachedService.detach(root)
+    root.attachedService = target
+    if (target) target.attach(root, root.serviceConfig)
   }
+
+  onServiceTargetChanged: root.attachService()
+  onServiceConfigChanged: if (root.attachedService) root.attachedService.configure(root.serviceConfig)
+
+  Component.onCompleted: {
+    if (!root.sharedService) root.useLocal = true
+    root.attachService()
+  }
+
+  Component.onDestruction: {
+    if (root.attachedService && typeof root.attachedService.detach === "function")
+      root.attachedService.detach(root)
+  }
+
+  Service { id: localSony }
 
   function activateRow(key) {
     if (key === "focus") sony.toggle("focus-on-voice", "focus_on_voice")

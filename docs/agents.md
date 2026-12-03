@@ -46,9 +46,9 @@ This file is the maintainer reference; the reader-facing wiki is
 
 ### Adding a setting
 
-A setting crosses five places: the `manifest.json` schema, `Panel.qml` (read it
-and draw its row), `Service.qml` (forward it as an environment variable or
-command), `bin/sony-headphones` (accept and apply it), and the
+A setting crosses five places: the `manifest.json` schema, `Panel.qml` (read it,
+add it to `serviceConfig`, and draw its row), `Service.qml` (accept it in
+`configure`, and forward it as an environment variable or command), `bin/sony-headphones` (accept and apply it), and the
 [settings table](#settings) here plus tests. Missing one is the usual bug.
 
 ## File roles
@@ -58,7 +58,7 @@ command), `bin/sony-headphones` (accept and apply it), and the
 | `bin/sony-headphones` | The helper: framing, the XM5 command set, SDP, daemon, CLI. Standard library only, one file. |
 | `Panel.qml` | The bar widget: draws rows, turns clicks, keys, and IPC into requests. |
 | `WheelGuard.qml` | Sits over a slider so the scroll wheel scrolls the panel instead of moving the slider. |
-| `Service.qml` | Owns the helper conversation: spawns `watch`, folds JSON state, forwards widget settings. |
+| `Service.qml` | Owns the helper conversation: spawns `watch`, folds JSON state, forwards widget settings. The plugin's `service` entry point: one instance that every monitor's widget attaches to. |
 | `Model.js` | Pure panel decisions: `rowsFor`, presets, labels, the battery and tooltip text. Testable without QML. |
 | `manifest.json` | Plugin metadata and the widget settings schema and defaults. |
 | `README.md` | Owner-facing overview, install, gestures, and settings tables. |

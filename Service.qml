@@ -7,6 +7,11 @@ import "Model.js" as Model
 // Owns the conversation with the headphones. The helper's `watch` mode holds
 // the Bluetooth link open and prints one JSON object per state change, so this
 // is mostly a matter of keeping that process alive and folding its lines in.
+//
+// The shell builds one Service for the plugin (the manifest's service entry
+// point) and the widget on every monitor's bar attaches to it, so one helper
+// serves all of them. A Service built per widget would start one `watch` per
+// monitor: the first becomes the daemon and the rest only relay its lines.
 Item {
   id: root
 
@@ -67,6 +72,49 @@ Item {
   property bool presenceReleased: false
 
   signal changed()
+
+  // The widgets attached to this Service. The helper runs only while at least
+  // one is attached, so with the widget on no bar nothing holds the headset's
+  // one control session.
+  property var clients: []
+  readonly property bool wanted: clients.length > 0 && helperPath !== ""
+
+  // A widget hands over its settings before it counts, so the first helper
+  // boots from them rather than from the defaults above.
+  function attach(client, config) {
+    configure(config)
+    if (clients.indexOf(client) === -1) clients = clients.concat([client])
+  }
+
+  function detach(client) {
+    var index = clients.indexOf(client)
+    if (index === -1) return
+    var next = clients.slice()
+    next.splice(index, 1)
+    clients = next
+  }
+
+  // The widget allows one bar entry, so every monitor's copy carries the same
+  // settings and the last one to report is as good as any.
+  function configure(config) {
+    if (!config) return
+    if (config.address !== undefined) address = String(config.address)
+    if (config.logging !== undefined) logging = String(config.logging)
+    if (config.sessionPolicy !== undefined) sessionPolicy = String(config.sessionPolicy)
+    if (config.idleSeconds !== undefined) idleSeconds = Number(config.idleSeconds)
+    // Last: a path is what can make the Service wanted, and the helper boots
+    // from the values set above.
+    if (config.helperPath !== undefined) helperPath = String(config.helperPath)
+  }
+
+  onWantedChanged: {
+    if (wanted) {
+      watchProcess.running = true
+    } else {
+      restartTimer.stop()
+      watchProcess.running = false
+    }
+  }
 
   // The shell is long-lived and inherits whatever environment started it, so
   // neither the interpreter nor its environment is taken from there: python3 is
@@ -241,8 +289,6 @@ Item {
     }
   }
 
-  onHelperPathChanged: if (helperPath !== "") watchProcess.running = true
-
   Process {
     id: watchProcess
     running: false
@@ -319,10 +365,8 @@ Item {
     id: restartTimer
     interval: 5000
     repeat: false
-    onTriggered: if (root.helperPath !== "") watchProcess.running = true
+    onTriggered: if (root.wanted) watchProcess.running = true
   }
-
-  Component.onCompleted: if (helperPath !== "") watchProcess.running = true
 
   // Saving a file hot-reloads the plugin, which builds a new Service; without
   // this the old one's helper lingers, and a pile of them race to own the

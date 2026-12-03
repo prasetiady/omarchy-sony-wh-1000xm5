@@ -44,7 +44,11 @@ The front end is four files:
 - **`Service.qml`** owns the conversation with the helper: it spawns `watch`,
   folds its JSON lines into `state`, and drives short-lived
   `set`, `logging`, and `status` calls. It forwards the widget's settings as
-  the helper's environment variables.
+  the helper's environment variables. The manifest declares it as the plugin's
+  `service` entry point, so the shell builds one instance and the widget on
+  every monitor's bar attaches to it. It runs `watch` only while a widget is
+  attached. A bar that offers no service lookup gets a private `Service` in
+  the widget instead.
 - **`Model.js`** holds the panel's decisions as pure functions, so they can be
   tested without a QML engine. `Model.rowsFor(state)` returns the rows to draw
   in order, and `hasRow(rows, key)` answers whether a row exists; the panel
