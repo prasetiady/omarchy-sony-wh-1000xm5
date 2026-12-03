@@ -98,13 +98,11 @@ Item {
   // settings and the last one to report is as good as any.
   function configure(config) {
     if (!config) return
+    if (config.helperPath !== undefined) helperPath = String(config.helperPath)
     if (config.address !== undefined) address = String(config.address)
     if (config.logging !== undefined) logging = String(config.logging)
     if (config.sessionPolicy !== undefined) sessionPolicy = String(config.sessionPolicy)
     if (config.idleSeconds !== undefined) idleSeconds = Number(config.idleSeconds)
-    // Last: a path is what can make the Service wanted, and the helper boots
-    // from the values set above.
-    if (config.helperPath !== undefined) helperPath = String(config.helperPath)
   }
 
   onWantedChanged: {

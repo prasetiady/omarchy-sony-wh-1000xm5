@@ -47,8 +47,8 @@ The front end is four files:
   the helper's environment variables. The manifest declares it as the plugin's
   `service` entry point, so the shell builds one instance and the widget on
   every monitor's bar attaches to it. It runs `watch` only while a widget is
-  attached. A bar that offers no service lookup gets a private `Service` in
-  the widget instead.
+  attached. The widget needs the shell's service lookup: on a bar that does
+  not offer one, it shows the headphones as disconnected.
 - **`Model.js`** holds the panel's decisions as pure functions, so they can be
   tested without a QML engine. `Model.rowsFor(state)` returns the rows to draw
   in order, and `hasRow(rows, key)` answers whether a row exists; the panel

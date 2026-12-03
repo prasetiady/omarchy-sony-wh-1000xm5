@@ -53,25 +53,19 @@ Panel {
 
   // The plugin's one Service, which the shell builds from the manifest's
   // service entry point. Each monitor's bar builds its own copy of this widget,
-  // and all of them attach to the same Service, so the helper runs once.
-  readonly property var sharedService: root.bar && root.bar.shell
+  // and all of them attach to the same Service, so the helper runs once. The
+  // bar hands the widget its `bar` after creating it, so this is null until
+  // then. It stays null on a bar that offers no service lookup, and it turns
+  // null when a reload or a disable takes the Service away.
+  readonly property QtObject sharedService: root.bar && root.bar.shell
     && typeof root.bar.shell.serviceFor === "function"
     ? root.bar.shell.serviceFor(root.moduleName) : null
 
-  // The shell builds services before widgets, but the bar hands a widget its
-  // `bar` only after the widget completes (and again on the next turn of the
-  // event loop). So the choice waits one turn: a widget that still finds no
-  // shared Service then is on a bar that offers no service lookup (a
-  // replacement bar) and falls back to `localSony`. Choosing at completion
-  // would start a private helper in every widget, only to stop it a moment
-  // later. A shared Service that goes away later is a reload or a disable
-  // tearing the widget down, so that never falls back: falling back there would
-  // start a helper for a widget about to be destroyed.
-  property bool useLocal: false
-  readonly property var serviceTarget: root.sharedService ? root.sharedService : (root.useLocal ? localSony : null)
-  // Never null, so bindings can read it while the target is still unknown;
-  // an unattached Service runs no helper and reports a disconnected state.
-  readonly property var sony: root.serviceTarget || localSony
+  // What the widget reads while it has no shared Service: a Service that
+  // nothing attaches to. It runs no helper, ignores every action, and reports
+  // the headphones as disconnected.
+  Service { id: detachedSony }
+  readonly property var sony: root.sharedService || detachedSony
 
   readonly property var serviceConfig: ({
     helperPath: root.helperPath,
@@ -81,34 +75,23 @@ Panel {
     idleSeconds: root.idleSeconds
   })
 
-  property var attachedService: null
+  // The shared Service this widget is attached to. Attachment follows
+  // `sharedService`: the widget detaches from the old one and attaches to the
+  // new one whenever it changes.
+  property QtObject attachedService: null
 
   function attachService() {
-    var target = root.serviceTarget
-    if (root.attachedService === target) return
-    // A destroyed Service no longer exposes detach, and has no helper to stop.
-    if (root.attachedService && typeof root.attachedService.detach === "function")
-      root.attachedService.detach(root)
-    root.attachedService = target
-    if (target) target.attach(root, root.serviceConfig)
+    if (root.attachedService === root.sharedService) return
+    if (root.attachedService) root.attachedService.detach(root)
+    root.attachedService = root.sharedService
+    if (root.attachedService) root.attachedService.attach(root, root.serviceConfig)
   }
 
-  onServiceTargetChanged: root.attachService()
+  onSharedServiceChanged: root.attachService()
   onServiceConfigChanged: if (root.attachedService) root.attachedService.configure(root.serviceConfig)
-
-  function chooseService() {
-    if (!root.sharedService) root.useLocal = true
-    root.attachService()
-  }
-
-  Component.onCompleted: Qt.callLater(root.chooseService)
-
-  Component.onDestruction: {
-    if (root.attachedService && typeof root.attachedService.detach === "function")
-      root.attachedService.detach(root)
-  }
-
-  Service { id: localSony }
+  // A change handler does not run for a binding's first value.
+  Component.onCompleted: root.attachService()
+  Component.onDestruction: if (root.attachedService) root.attachedService.detach(root)
 
   function activateRow(key) {
     if (key === "focus") sony.toggle("focus-on-voice", "focus_on_voice")
