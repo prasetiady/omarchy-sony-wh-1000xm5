@@ -384,9 +384,6 @@ without a new ADR.
   eavesdropping, impersonation, and firmware flaws are out of scope and said
   so plainly.
 
-ADR 0006 (one adapter per protocol generation) was removed with the v1
-protocol.
-
 ## Tests
 
 `tests/` mirrors the seams:

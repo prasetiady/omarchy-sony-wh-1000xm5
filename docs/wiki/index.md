@@ -22,8 +22,8 @@ replaced.
 
 ## The historical layer
 
-- [../adr/](../adr/) holds the architecture decision records (ADR 0001 to
-  0009, with 0006 removed): the security invariants, the feature list, the
+- [../adr/](../adr/) holds the architecture decision records: the security
+  invariants, the feature list, the
   session policy, and the threat model. These are the source of truth for wire-format
   and security rules.
 

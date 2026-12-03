@@ -5,8 +5,7 @@ here, a one-line role for each file, the full helper symbol map, the wire
 protocol, the settings the WH-1000XM5 offers, and how to verify a change.
 
 This plugin supports only the Sony WH-1000XM5. It is a fork of
-[gabamnml/omarchy-sony-headphones](https://github.com/gabamnml/omarchy-sony-headphones),
-which also speaks the older v1 protocol and other v2 models.
+[gabamnml/omarchy-sony-headphones](https://github.com/gabamnml/omarchy-sony-headphones).
 
 This file is the maintainer reference; the reader-facing wiki is
 [index.md](wiki/index.md), with [usage.md](wiki/usage.md) for owners and

@@ -1,10 +1,5 @@
 # 0005 — A feature list gates the panel rows and the settings
 
-This record replaces "Protocol-aware capability ceilings". That decision chose
-between the v1 and v2 command sets and refined each per model; this fork
-supports only the WH-1000XM5, so the ceilings and per-model tables are gone.
-The part that still applies is recorded here.
-
 ## Context
 
 Sending a command the headphones ignore is harmless on the wire but leaves a
