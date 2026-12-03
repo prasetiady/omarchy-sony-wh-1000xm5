@@ -58,11 +58,15 @@ Panel {
     && typeof root.bar.shell.serviceFor === "function"
     ? root.bar.shell.serviceFor(root.moduleName) : null
 
-  // The shell builds services before widgets, so a widget that finds none when
-  // it completes is on a bar that offers no service lookup (a replacement bar)
-  // and falls back to `localSony`. A shared Service that goes away later is a
-  // reload or a disable tearing the widget down, so that never falls back:
-  // falling back there would start a helper for a widget about to be destroyed.
+  // The shell builds services before widgets, but the bar hands a widget its
+  // `bar` only after the widget completes (and again on the next turn of the
+  // event loop). So the choice waits one turn: a widget that still finds no
+  // shared Service then is on a bar that offers no service lookup (a
+  // replacement bar) and falls back to `localSony`. Choosing at completion
+  // would start a private helper in every widget, only to stop it a moment
+  // later. A shared Service that goes away later is a reload or a disable
+  // tearing the widget down, so that never falls back: falling back there would
+  // start a helper for a widget about to be destroyed.
   property bool useLocal: false
   readonly property var serviceTarget: root.sharedService ? root.sharedService : (root.useLocal ? localSony : null)
   // Never null, so bindings can read it while the target is still unknown;
@@ -92,10 +96,12 @@ Panel {
   onServiceTargetChanged: root.attachService()
   onServiceConfigChanged: if (root.attachedService) root.attachedService.configure(root.serviceConfig)
 
-  Component.onCompleted: {
+  function chooseService() {
     if (!root.sharedService) root.useLocal = true
     root.attachService()
   }
+
+  Component.onCompleted: Qt.callLater(root.chooseService)
 
   Component.onDestruction: {
     if (root.attachedService && typeof root.attachedService.detach === "function")
