@@ -7,7 +7,7 @@ command set. The bytes move behind one seam, `Transport`, so the real radio
 and the demo stand-in share every line of framing and parsing.
 
 ```
-Panel.qml ── IPC / clicks ──> Service.qml
+Panel.qml ── clicks ──> Service.qml <── IPC
                                    │  spawns once, keeps alive
                                    ▼
                          sony-headphones watch  (Daemon)
@@ -37,8 +37,7 @@ rather than running a second `status` for it; only a failed action spawns a
 
 The front end is four files:
 
-- **`Panel.qml`** draws the rows and turns clicks, keys, and IPC commands into
-  requests. It renders; it does not decide what a device can do.
+- **`Panel.qml`** draws the rows and turns clicks and keys into requests. It renders; it does not decide what a device can do.
 - **`WheelGuard.qml`** sits over each slider so the scroll wheel scrolls the
   panel instead of changing the value, which would write to the headphones.
 - **`Service.qml`** owns the conversation with the helper: it spawns `watch`,
@@ -47,7 +46,9 @@ The front end is four files:
   the helper's environment variables. The manifest declares it as the plugin's
   `service` entry point, so the shell builds one instance and the widget on
   every monitor's bar attaches to it. It runs `watch` only while a widget is
-  attached. The widget needs the shell's service lookup: on a bar that does
+  attached. It also serves the plugin's IPC target, once for every monitor,
+  and sends `open`, `close`, and `toggle` through the shell to the widget on
+  the focused monitor. The widget needs the shell's service lookup: on a bar that does
   not offer one, it shows the headphones as disconnected.
 - **`Model.js`** holds the panel's decisions as pure functions, so they can be
   tested without a QML engine. `Model.rowsFor(state)` returns the rows to draw

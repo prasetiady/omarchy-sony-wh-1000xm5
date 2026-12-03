@@ -1,5 +1,4 @@
 import QtQuick
-import Quickshell.Io
 import qs.Commons
 import qs.Ui
 import "Model.js" as Model
@@ -14,8 +13,8 @@ import "Model.js" as Model
 Panel {
   id: root
   moduleName: "prasetiady.omarchy-sony-wh-1000xm5"
-  ipcTarget: "prasetiady.omarchy-sony-wh-1000xm5"
-  manageIpc: false
+  // No ipcTarget: the plugin's shared Service serves its IPC target, once for
+  // every monitor.
 
   // Third-party plugins cannot lean on OMARCHY_PATH, which points at the
   // packaged shell; the helper sits next to this file.
@@ -124,21 +123,6 @@ Panel {
   onOpenedChanged: if (opened) {
     flick.contentY = 0
     Qt.callLater(function() { keyCatcher.forceActiveFocus() })
-  }
-
-  IpcHandler {
-    target: root.ipcTarget
-    function open(): void { root.open() }
-    function close(): void { root.close() }
-    function show(): void { root.open() }
-    function hide(): void { root.close() }
-    function toggle(): void { root.toggle() }
-    function cycle(): string { sony.cycleMode(); return sony.mode }
-    function mode(value: string): string { sony.setMode(value); return value }
-    function ambient(level: string): string { sony.setAmbientLevel(parseInt(level, 10)); return level }
-    function release(): string { sony.release(); return sony.session }
-    function reclaim(): string { sony.reclaim(); return sony.session }
-    function status(): string { return JSON.stringify(sony.state) }
   }
 
   BarIconButton {

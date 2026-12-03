@@ -79,7 +79,7 @@ ambient sound mode, because the WH-1000XM5 ignores them in the other modes.
 
 ### A keybinding
 
-The widget exposes IPC, so noise cancelling can hang off a key. In
+The plugin exposes IPC, so noise cancelling can hang off a key. In
 `~/.config/hypr/bindings.lua`:
 
 ```lua
@@ -88,7 +88,9 @@ o.bind("SUPER", "N", "Cycle noise cancelling",
 ```
 
 Also available: `open` (alias `show`), `close` (alias `hide`), `toggle`,
-`release`, `reclaim`, `mode <name>`, `ambient <0-20>`, `status`.
+`release`, `reclaim`, `mode <name>`, `ambient <0-20>`, `status`. With more
+than one monitor, `open`, `close`, and `toggle` act on the panel on the
+focused monitor.
 
 ## Widget settings
 

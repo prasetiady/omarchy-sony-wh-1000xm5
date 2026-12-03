@@ -125,7 +125,7 @@ class TestPanelOpen(PanelSourceMixin, unittest.TestCase):
         # The slice runs from the handler's name to the next top-level block,
         # so it spans just the onOpenedChanged body.
         self.handler = self.source[
-            self.source.index("onOpenedChanged"):self.source.index("IpcHandler {")
+            self.source.index("onOpenedChanged"):self.source.index("BarIconButton {")
         ]
 
     def test_opening_the_panel_does_not_refresh(self):
@@ -313,8 +313,23 @@ class TestSessionWiring(PanelSourceMixin, unittest.TestCase):
                          r'sony\s*\.\s*session\s*===\s*"held"\s*\)\s*sony\s*\.\s*release\s*\(\s*\)')
 
     def test_ipc_exposes_release_and_reclaim(self):
-        self.assertRegex(self.source, r"function\s+release\s*\(\s*\)\s*:\s*string")
-        self.assertRegex(self.source, r"function\s+reclaim\s*\(\s*\)\s*:\s*string")
+        self.assertRegex(self.service, r"function\s+release\s*\(\s*\)\s*:\s*string")
+        self.assertRegex(self.service, r"function\s+reclaim\s*\(\s*\)\s*:\s*string")
+
+    def test_the_shared_service_serves_the_ipc_target(self):
+        # Each monitor's widget is a separate copy, and only the first copy to
+        # register a target receives its calls, so the one shared Service
+        # serves it. A stand-in Service has no shell and stays disabled.
+        self.assertNotIn("IpcHandler", self.source)
+        self.assertRegex(self.service, r"IpcHandler\s*\{")
+        self.assertRegex(self.service, r"target:\s*root\.pluginId")
+        self.assertRegex(self.service, r"enabled:\s*root\.shell\s*!==\s*null")
+
+    def test_ipc_opens_and_closes_the_panel_through_the_shell(self):
+        # The shell picks the widget on the focused monitor.
+        self.assertRegex(self.service, r"function\s+open\s*\(\s*\)\s*:\s*void\s*\{\s*root\.shell\.summon\(")
+        self.assertRegex(self.service, r"function\s+close\s*\(\s*\)\s*:\s*void\s*\{\s*root\.shell\.hide\(")
+        self.assertRegex(self.service, r"function\s+toggle\s*\(\s*\)\s*:\s*void\s*\{\s*root\.shell\.toggle\(")
 
 
 class TestWriteThenVerifyWiring(PanelSourceMixin, unittest.TestCase):

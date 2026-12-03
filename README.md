@@ -55,7 +55,7 @@ To cycle noise cancelling, ambient sound, and off with a key, add this line to `
 o.bind("SUPER", "N", "Cycle noise cancelling", "omarchy-shell prasetiady.omarchy-sony-wh-1000xm5 cycle")
 ```
 
-The widget also takes `open`, `close`, `toggle`, `mode <name>`, `ambient <0-20>`, `release`, `reclaim`, and `status`.
+The plugin also takes `open`, `close`, `toggle`, `mode <name>`, `ambient <0-20>`, `release`, `reclaim`, and `status`. With more than one monitor, `open`, `close`, and `toggle` act on the panel on the focused monitor.
 
 ## Command line
 

@@ -15,6 +15,13 @@ import "Model.js" as Model
 Item {
   id: root
 
+  // The shell sets these on the plugin's one Service: its scoped shell API and
+  // the plugin's manifest. A Service that a widget builds as a stand-in has
+  // neither, so it serves no IPC target.
+  property var shell: null
+  property var manifest: null
+  readonly property string pluginId: manifest && manifest.id ? String(manifest.id) : ""
+
   property string helperPath: ""
   property string address: ""
   // The plugin setting the helper boots from; the panel may change the running
@@ -359,6 +366,26 @@ Item {
     interval: 5000
     repeat: false
     onTriggered: if (root.wanted) watchProcess.running = true
+  }
+
+  // The plugin's IPC target, served once by the shared Service. Each
+  // monitor's widget is a separate copy, and only the first copy to register a
+  // target receives its calls. Opening and closing go through the shell, which
+  // picks the widget on the focused monitor.
+  IpcHandler {
+    target: root.pluginId
+    enabled: root.shell !== null && root.pluginId !== ""
+    function open(): void { root.shell.summon(root.pluginId, "") }
+    function close(): void { root.shell.hide(root.pluginId) }
+    function show(): void { root.shell.summon(root.pluginId, "") }
+    function hide(): void { root.shell.hide(root.pluginId) }
+    function toggle(): void { root.shell.toggle(root.pluginId, "") }
+    function cycle(): string { root.cycleMode(); return root.mode }
+    function mode(value: string): string { root.setMode(value); return value }
+    function ambient(level: string): string { root.setAmbientLevel(parseInt(level, 10)); return level }
+    function release(): string { root.release(); return root.session }
+    function reclaim(): string { root.reclaim(); return root.session }
+    function status(): string { return JSON.stringify(root.state) }
   }
 
   // Saving a file hot-reloads the plugin, which builds a new Service; without
