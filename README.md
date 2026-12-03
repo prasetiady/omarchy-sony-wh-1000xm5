@@ -32,8 +32,6 @@ omarchy bar move omarchy-sony-wh-1000xm5 --section right --index 0   # optional
 
 The plugin ID is `omarchy-sony-wh-1000xm5`. Do not install it together with the original plugin (`gabamnml.sony-headphones`), because both control the same headphones.
 
-Earlier versions used other IDs: `gabamnml.sony-headphones` before 0.4.0, and `prasetiady.omarchy-sony-wh-1000xm5` in 0.4.0. To move to the current ID, remove the old one (for example, `omarchy plugin remove gabamnml.sony-headphones`), and then run the install command above. If you bound a key to the widget, change the ID in that binding too.
-
 To uninstall, run `omarchy plugin remove omarchy-sony-wh-1000xm5`. To also delete the saved RFCOMM channel and the log, run `rm -rf ~/.cache/omarchy-sony-headphones`. Removing the plugin does not change any setting on the headphones.
 
 ## Settings
