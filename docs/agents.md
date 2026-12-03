@@ -35,7 +35,10 @@ This file is the maintainer reference; the reader-facing wiki is
   their module. Reuse them; do not define a helper such as `run_main` again in
   another test class.
 - Dev tools: `ruff` (`omarchy pkg add ruff`); `qmllint` and `qmltestrunner`
-  ship in `qt6-declarative` at `/usr/lib/qt6/bin/`.
+  ship in `qt6-declarative` at `/usr/lib/qt6/bin/`, and the Makefile runs them
+  from there (`QT6_BIN`). Do not rely on the copies on `PATH`: on Arch,
+  `/usr/bin/qmllint` and `/usr/bin/qmltestrunner` are the Qt 5 tools, which
+  reject Qt 6 QML such as versionless imports and `: void` return types.
 - Security invariants (isolated interpreter, minimal environment,
   `O_NOFOLLOW`/0700 private directories, bounded parsing, 0600 logging) are
   recorded in the [ADRs](adr/). Do not weaken them; add an ADR when a change

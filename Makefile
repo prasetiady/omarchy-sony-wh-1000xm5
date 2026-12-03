@@ -8,6 +8,15 @@
 
 .DEFAULT_GOAL := check
 
+# The Qt 6 QML tools. Arch, and so Omarchy, installs them in /usr/lib/qt6/bin,
+# which is not on PATH. A qmllint or qmltestrunner found on PATH is the Qt 5
+# tool from qt5-declarative (a dependency of qt5-wayland, for example), which
+# cannot read Qt 6 QML. To use another Qt 6 install, run
+# `make QT6_BIN=<its bin directory>`.
+QT6_BIN ?= /usr/lib/qt6/bin
+QMLLINT := $(QT6_BIN)/qmllint
+QMLTESTRUNNER := $(QT6_BIN)/qmltestrunner
+
 .PHONY: test lint qmltest check demo verify doctor install-hooks
 
 # The Python suite (unittest discovery) and the Model.js harness.
@@ -37,21 +46,21 @@ lint:
 	status=$$?; \
 	rm -rf "$$cache"; \
 	exit $$status
-	@if command -v qmllint >/dev/null 2>&1; then \
-		qmllint Panel.qml Service.qml Model.js; \
+	@if [ -x "$(QMLLINT)" ]; then \
+		"$(QMLLINT)" Panel.qml Service.qml Model.js; \
 	else \
-		echo "WARNING: qmllint not found -- QML/JS lint SKIPPED (it ships in qt6-declarative at /usr/lib/qt6/bin)"; \
+		echo "WARNING: $(QMLLINT) not found -- QML/JS lint SKIPPED (install: omarchy pkg add qt6-declarative)"; \
 	fi
 
 # QtTest cover for the pure Model.js helpers in the real QML engine. Optional
 # like the other engine tools: without qmltestrunner this skips, so CI stays
 # green; with it, a failing case fails the target.
 qmltest:
-	@if command -v qmltestrunner >/dev/null 2>&1; then \
-		echo "QML tests: QT_QPA_PLATFORM=offscreen qmltestrunner -input tests/test_model.qml"; \
-		QT_QPA_PLATFORM=offscreen qmltestrunner -input tests/test_model.qml; \
+	@if [ -x "$(QMLTESTRUNNER)" ]; then \
+		echo "QML tests: QT_QPA_PLATFORM=offscreen $(QMLTESTRUNNER) -input tests/test_model.qml"; \
+		QT_QPA_PLATFORM=offscreen "$(QMLTESTRUNNER)" -input tests/test_model.qml; \
 	else \
-		echo "WARNING: qmltestrunner not found -- QML tests SKIPPED (it ships in qt6-declarative at /usr/lib/qt6/bin)"; \
+		echo "WARNING: $(QMLTESTRUNNER) not found -- QML tests SKIPPED (install: omarchy pkg add qt6-declarative)"; \
 	fi
 
 # The single source of truth for "green": tests, lint, and plugin validation
@@ -75,8 +84,8 @@ doctor:
 	@if command -v python3 >/dev/null 2>&1; then echo "  ok       python3  $$(python3 --version 2>&1)"; else echo "  MISSING  python3"; fi
 	@if command -v node >/dev/null 2>&1; then echo "  ok       node     $$(node --version)"; elif command -v deno >/dev/null 2>&1; then echo "  ok       deno     $$(deno --version 2>/dev/null | head -1)"; else echo "  MISSING  node/deno (the Model.js harness needs one)"; fi
 	@if command -v ruff >/dev/null 2>&1; then echo "  ok       ruff     $$(ruff --version)"; else echo "  MISSING  ruff      -> omarchy pkg add ruff"; fi
-	@if command -v qmllint >/dev/null 2>&1; then echo "  ok       qmllint  $$(qmllint --version)"; else echo "  MISSING  qmllint   -> symlink /usr/lib/qt6/bin/qmllint into ~/.local/bin"; fi
-	@if command -v qmltestrunner >/dev/null 2>&1; then echo "  ok       qmltestrunner"; else echo "  MISSING  qmltestrunner -> symlink /usr/lib/qt6/bin/qmltestrunner into ~/.local/bin"; fi
+	@if [ -x "$(QMLLINT)" ]; then echo "  ok       qmllint  $$("$(QMLLINT)" --version)"; else echo "  MISSING  $(QMLLINT) -> omarchy pkg add qt6-declarative"; fi
+	@if [ -x "$(QMLTESTRUNNER)" ]; then echo "  ok       qmltestrunner ($(QMLTESTRUNNER))"; else echo "  MISSING  $(QMLTESTRUNNER) -> omarchy pkg add qt6-declarative"; fi
 	@if command -v omarchy >/dev/null 2>&1; then echo "  ok       omarchy  (plugin validate)"; else echo "  MISSING  omarchy   (plugin validate is skipped)"; fi
 
 # Install the versioned pre-commit hook into this clone's .git/hooks. The hook
