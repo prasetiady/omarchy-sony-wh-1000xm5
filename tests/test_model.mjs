@@ -21,7 +21,7 @@ const names = [
   "stateText", "tooltip", "nextMode", "clampLevel", "sessionLabel",
   "present", "hasState", "SESSION_IDLE_MIN", "SESSION_IDLE_MAX",
   "SESSION_IDLE_DEFAULT", "clampSessionIdle", "settingKeyForRow", "isPending",
-  "refusedReason", "refusedSummary"
+  "refusedReason", "refusedSummary", "withClient", "withoutClient", "helperWanted"
 ]
 const Model = new Function(source + `\nreturn { ${names.join(", ")} }`)()
 
@@ -323,6 +323,60 @@ test("refusedSummary joins every refusal into one line", function() {
   assert.ok(summary.indexOf("no eq") !== -1, summary)
   assert.equal(Model.refusedSummary({}), "")
   assert.equal(Model.refusedSummary(null), "")
+})
+
+// Widgets stand in as plain objects: the list compares them by identity, as
+// it compares the QML widget objects.
+test("withClient adds a widget once, as a new list", function() {
+  const left = { name: "left" }
+  const right = { name: "right" }
+  const empty = []
+  const one = Model.withClient(empty, left)
+  assert.deepEqual(one, [left])
+  assert.notEqual(one, empty)
+  assert.deepEqual(empty, [], "the old list is left alone")
+  assert.deepEqual(Model.withClient(one, right), [left, right])
+  assert.equal(Model.withClient(one, left), one, "an attached widget keeps the same list")
+})
+
+test("withoutClient removes only that widget, as a new list", function() {
+  const left = { name: "left" }
+  const right = { name: "right" }
+  const both = [left, right]
+  const rest = Model.withoutClient(both, left)
+  assert.deepEqual(rest, [right])
+  assert.deepEqual(both, [left, right], "the old list is left alone")
+  assert.equal(Model.withoutClient(both, { name: "other" }), both, "an unknown widget keeps the same list")
+})
+
+test("a missing client list reads as empty", function() {
+  const widget = { name: "only" }
+  assert.deepEqual(Model.withClient(null, widget), [widget])
+  assert.deepEqual(Model.withClient(undefined, widget), [widget])
+  assert.deepEqual(Model.withoutClient(null, widget), [])
+  assert.equal(Model.helperWanted(null, "/plugin/bin/sony-headphones"), false)
+})
+
+test("helperWanted needs an attached widget and a helper path", function() {
+  const widget = { name: "only" }
+  assert.equal(Model.helperWanted([widget], "/plugin/bin/sony-headphones"), true)
+  assert.equal(Model.helperWanted([], "/plugin/bin/sony-headphones"), false)
+  assert.equal(Model.helperWanted([widget], ""), false)
+  assert.equal(Model.helperWanted([widget], undefined), false)
+})
+
+test("the helper runs while any monitor's widget is attached", function() {
+  const path = "/plugin/bin/sony-headphones"
+  const left = { name: "left" }
+  const right = { name: "right" }
+  let clients = []
+  clients = Model.withClient(clients, left)
+  clients = Model.withClient(clients, right)
+  assert.equal(Model.helperWanted(clients, path), true, "both monitors")
+  clients = Model.withoutClient(clients, left)
+  assert.equal(Model.helperWanted(clients, path), true, "one monitor left")
+  clients = Model.withoutClient(clients, right)
+  assert.equal(Model.helperWanted(clients, path), false, "no widget left")
 })
 
 if (failures > 0) {

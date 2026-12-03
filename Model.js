@@ -277,3 +277,28 @@ function refusedSummary(state) {
   }
   return parts.join("; ")
 }
+
+// The shell builds one Service for the plugin, and the widget on each
+// monitor's bar attaches to it. These keep the Service's list of attached
+// widgets. Each returns a new list when the list changes, so QML sees the
+// change, and the same list when it does not. A missing list reads as empty.
+function withClient(clients, client) {
+  var list = clients || []
+  return list.indexOf(client) === -1 ? list.concat([client]) : list
+}
+
+function withoutClient(clients, client) {
+  var list = clients || []
+  var index = list.indexOf(client)
+  if (index === -1) return list
+  var next = list.slice()
+  next.splice(index, 1)
+  return next
+}
+
+// The Service runs the helper only while a widget is attached and it knows the
+// helper's path, so with the widget on no bar nothing holds the headphones'
+// one control session.
+function helperWanted(clients, helperPath) {
+  return !!clients && clients.length > 0 && String(helperPath || "") !== ""
+}

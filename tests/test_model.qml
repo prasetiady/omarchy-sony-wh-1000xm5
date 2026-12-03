@@ -72,4 +72,25 @@ TestCase {
         verify(summary.indexOf("no eq") !== -1, summary)
         compare(Model.refusedSummary({}), "")
     }
+
+    function test_client_list_follows_the_attached_widgets() {
+        var left = { name: "left" }
+        var right = { name: "right" }
+        var clients = Model.withClient([], left)
+        clients = Model.withClient(clients, right)
+        compare(clients.length, 2)
+        verify(Model.withClient(clients, left) === clients, "an attached widget keeps the same list")
+        clients = Model.withoutClient(clients, left)
+        compare(clients.length, 1)
+        verify(clients[0] === right)
+        verify(Model.withoutClient(clients, left) === clients, "an unknown widget keeps the same list")
+    }
+
+    function test_helper_runs_only_with_a_widget_and_a_path() {
+        var widget = { name: "only" }
+        verify(Model.helperWanted([widget], "/plugin/bin/sony-headphones"))
+        verify(!Model.helperWanted([], "/plugin/bin/sony-headphones"))
+        verify(!Model.helperWanted([widget], ""))
+        verify(!Model.helperWanted(null, "/plugin/bin/sony-headphones"))
+    }
 }

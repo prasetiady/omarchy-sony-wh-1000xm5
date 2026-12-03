@@ -73,25 +73,20 @@ Item {
 
   signal changed()
 
-  // The widgets attached to this Service. The helper runs only while at least
-  // one is attached, so with the widget on no bar nothing holds the headset's
-  // one control session.
+  // The widgets attached to this Service. The rules for the list and for when
+  // the helper runs live in Model.js, where tests/test_model.mjs covers them.
   property var clients: []
-  readonly property bool wanted: clients.length > 0 && helperPath !== ""
+  readonly property bool wanted: Model.helperWanted(clients, helperPath)
 
   // A widget hands over its settings before it counts, so the first helper
   // boots from them rather than from the defaults above.
   function attach(client, config) {
     configure(config)
-    if (clients.indexOf(client) === -1) clients = clients.concat([client])
+    clients = Model.withClient(clients, client)
   }
 
   function detach(client) {
-    var index = clients.indexOf(client)
-    if (index === -1) return
-    var next = clients.slice()
-    next.splice(index, 1)
-    clients = next
+    clients = Model.withoutClient(clients, client)
   }
 
   // The widget allows one bar entry, so every monitor's copy carries the same
